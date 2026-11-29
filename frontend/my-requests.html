@@ -1,0 +1,107 @@
+
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Yêu cầu của tôi - Guardly</title>
+    <link rel="stylesheet" href="css/app.css">
+    <link rel="stylesheet" href="css/my-requests.css">
+</head>
+<body>
+
+    <header class="topbar" id="topbar"></header>
+
+    <main class="page">
+
+        <!-- Breadcrumb -->
+        <nav class="breadcrumb">
+            <a href="dashboard.html">⌂</a>
+            <span>›</span>
+            <a href="profile.html">Xem hồ sơ</a>
+            <span>›</span>
+            <strong>Yêu cầu của tôi</strong>
+        </nav>
+
+        <!-- Thông báo DEMO -->
+        <div class="demo-notice">
+            <strong>CHẾ ĐỘ DEMO:</strong>
+            Một số tính năng đã bị vô hiệu hóa trong quá trình cài đặt này.
+        </div>
+
+        <!-- Nội dung -->
+        <section class="request-card">
+
+            <div class="toolbar">
+
+                <div class="toolbar-left">
+                    <h2>Danh sách yêu cầu</h2>
+                    <span id="requestCount">0 yêu cầu</span>
+                </div>
+
+                <div class="toolbar-right">
+                    <input
+                        type="search"
+                        id="searchRequest"
+                        placeholder="Tìm kiếm..."
+                    >
+
+                    <button class="tool-btn clear-btn"
+                        id="clearSearch" title="Xóa tìm kiếm">×</button>
+
+                    <button class="tool-btn"
+                        id="refreshBtn" title="Làm mới">⟳</button>
+
+                    <button class="tool-btn"
+                        id="exportBtn" title="Xuất CSV">⇩</button>
+
+                    <button class="tool-btn"
+                        id="printBtn" title="In danh sách">▣</button>
+
+                    <button class="tool-btn"
+                        id="fullscreenBtn" title="Toàn màn hình">⛶</button>
+                </div>
+
+            </div>
+
+            <!-- Bảng yêu cầu -->
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Hình ảnh</th>
+                            <th>Tên mục</th>
+                            <th>Loại</th>
+                            <th>Số lượng</th>
+                            <th>Vị trí</th>
+                            <th>Ngày dự kiến nhận </th>
+                            <th>Ngày yêu cầu</th>
+                            <th>CPU</th>
+                            <th>Hành động</th>
+                        </tr>
+                    </thead>
+
+                    <tbody id="requestTable">
+                        <tr>
+                            <td colspan="9" class="empty-state">
+                                Không tìm thấy bản ghi phù hợp.
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+        </section>
+
+    </main>
+
+    <footer class="footer">
+        <span>Guardly - Hệ thống quản lý tài sản và thiết bị an ninh</span>
+        <span>Phiên bản 1.0.0</span>
+    </footer>
+
+    <script src="js/mock-data.js"></script>
+    <script src="js/common.js"></script>
+    <script src="js/my-requests.js"></script>
+</body>
+</html>

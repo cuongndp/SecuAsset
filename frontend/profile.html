@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hồ sơ - Guardly</title>
+<link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/profile.css">
+</head>
+<body>
+
+<header class="topbar" id="topbar"></header>
+
+<main class="page">
+
+  <!-- Đường dẫn -->
+  <nav class="bc" aria-label="Đường dẫn">
+    <a href="dashboard.html" aria-label="Trang chủ">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg>
+    </a>
+    <span class="sep">›</span>
+    <a href="#">Người dùng</a>
+    <span class="sep">›</span>
+    <strong>Hồ sơ</strong>
+  </nav>
+
+  <!-- Chọn người dùng để xem (chỉ Quản trị viên thấy) -->
+  <div class="viewas" id="viewAs" hidden>
+    <label for="userSelect">Xem hồ sơ của người dùng:</label>
+    <select id="userSelect"></select>
+    <span class="tag">chỉ Quản trị viên</span>
+  </div>
+
+  <div id="notice" class="notice" role="status" aria-live="polite" hidden></div>
+
+  <section class="card">
+    <!-- Tab -->
+    <div class="tabs" role="tablist" aria-label="Mục hồ sơ">
+      <button class="tab is-active" role="tab" data-tab="info"     aria-selected="true">Thông tin</button>
+      <button class="tab"           role="tab" data-tab="roles"    aria-selected="false">Vai trò và quyền</button>
+      <button class="tab"           role="tab" data-tab="tasks"    aria-selected="false">Việc bảo trì</button>
+      <button class="tab"           role="tab" data-tab="activity" aria-selected="false">Hoạt động gần đây</button>
+    </div>
+
+    <!-- Tab 1: Thông tin -->
+    <form class="panel" id="panel-info" role="tabpanel" novalidate>
+      <dl class="list" id="infoList"></dl>
+      <aside class="side" id="sidePane"></aside>
+    </form>
+
+    <!-- Tab 2: Vai trò và quyền -->
+    <div class="panel panel--single" id="panel-roles" role="tabpanel" hidden></div>
+    <!-- Tab 3: Việc bảo trì -->
+    <div class="panel panel--single" id="panel-tasks" role="tabpanel" hidden></div>
+    <!-- Tab 4: Hoạt động gần đây -->
+    <div class="panel panel--single" id="panel-activity" role="tabpanel" hidden></div>
+  </section>
+</main>
+
+<!-- ===== Hộp thoại đổi mật khẩu ===== -->
+<dialog id="pwdDialog">
+  <form id="pwdForm" method="dialog" novalidate>
+    <h2>Đổi mật khẩu</h2>
+    <p class="muted" id="pwdFor"></p>
+
+    <div class="field">
+      <label for="pwdNew">Mật khẩu mới</label>
+      <input id="pwdNew" type="password" autocomplete="new-password">
+      <div class="err" id="pwdNewErr"></div>
+    </div>
+    <div class="field">
+      <label for="pwdConfirm">Nhập lại mật khẩu mới</label>
+      <input id="pwdConfirm" type="password" autocomplete="new-password">
+      <div class="err" id="pwdConfirmErr"></div>
+    </div>
+
+    <div class="dlg-actions">
+      <button type="button" class="btn btn--ghost" data-close>Hủy</button>
+      <button type="submit" class="btn btn--primary">Lưu mật khẩu</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- ===== Hộp thoại khóa / mở khóa ===== -->
+<dialog id="lockDialog">
+  <form method="dialog">
+    <h2 id="lockTitle">Khóa tài khoản</h2>
+    <p id="lockText"></p>
+    <div class="dlg-actions">
+      <button type="button" class="btn btn--ghost" data-close>Hủy</button>
+      <button type="button" class="btn btn--danger" id="lockConfirm">Xác nhận</button>
+    </div>
+  </form>
+</dialog>
+
+<script src="js/mock-data.js"></script>
+<script src="js/common.js"></script>
+<script src="js/profile.js"></script>
+</body>
+</html>
