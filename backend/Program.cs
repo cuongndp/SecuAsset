@@ -1,21 +1,24 @@
 ﻿using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using SecuAsset.Api.Data;
+using SecuAsset.backend.Services.Auth;                 // ← cho IAuthService/AuthService
+using SecuAsset.backend.Services.Token;
 using StackExchange.Redis;
+using backend.Middleware;             
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
+builder.Services.AddHttpContextAccessor();     // bỏ nếu TokenServices không dùng
 
-// 1. SQL Server
-builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseSqlServer(builder.Configuration.GetConnectionString("Default")));
+builder.Services.AddDbContext<AppDbContext>(o =>
+    o.UseSqlServer(builder.Configuration.GetConnectionString("Default")));
 
-// 2. Redis
 var redisConnection = builder.Configuration["Redis:Connection"] ?? "localhost:6379";
 builder.Services.AddSingleton<IConnectionMultiplexer>(_ =>
     ConnectionMultiplexer.Connect(new ConfigurationOptions
@@ -24,15 +27,14 @@ builder.Services.AddSingleton<IConnectionMultiplexer>(_ =>
         AbortOnConnectFail = false,
         ConnectTimeout = 5000
     }));
- 
-// 3. JWT
+
 var jwt = builder.Configuration.GetSection("Jwt");
 var jwtKey = jwt["Key"] ?? throw new InvalidOperationException("Thiếu Jwt:Key trong cấu hình");
 
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
-    .AddJwtBearer(options =>
+    .AddJwtBearer(o =>
     {
-        options.TokenValidationParameters = new TokenValidationParameters
+        o.TokenValidationParameters = new TokenValidationParameters
         {
             ValidateIssuer = true,
             ValidateAudience = true,
@@ -40,21 +42,41 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             ValidateIssuerSigningKey = true,
             ValidIssuer = jwt["Issuer"],
             ValidAudience = jwt["Audience"],
-            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey))
+            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey)),
+            ClockSkew = TimeSpan.Zero                      // ← hết hạn là chặn ngay
+        };
+
+        o.Events = new JwtBearerEvents                    // 401 trả JSON
+        {
+            OnChallenge = async ctx =>
+            {
+                ctx.HandleResponse();
+                ctx.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                ctx.Response.ContentType = "application/json";
+                await ctx.Response.WriteAsync(
+                    """{"success":false,"message":"Chưa đăng nhập hoặc token đã hết hạn"}""");
+            }
         };
     });
 
-builder.Services.AddAuthorization();
+builder.Services.AddAuthorization(o =>
+{
+    o.FallbackPolicy = new AuthorizationPolicyBuilder()   // ← mọi endpoint phải đăng nhập
+        .RequireAuthenticatedUser()
+        .Build();
+});
 
-// 4. CORS cho frontend nginx
-builder.Services.AddCors(options => options.AddPolicy("frontend", policy => policy
+builder.Services.AddScoped<IAuthService, AuthService>();
+builder.Services.AddScoped<ITokenServices, TokenServices>();
+
+builder.Services.AddCors(o => o.AddPolicy("web", p => p
     .WithOrigins("http://localhost:8080")
     .AllowAnyHeader()
-    .AllowAnyMethod()));
+    .AllowAnyMethod()
+    .AllowCredentials()));
 
 var app = builder.Build();
 
-// Tự áp migration khi khởi động
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -67,8 +89,9 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI();
 }
 
-app.UseCors("frontend");
+app.UseCors("web");               // ← khớp tên policy
 app.UseAuthentication();
+app.UseMiddleware<SessionCheckMiddleware>();
 app.UseAuthorization();
 
 app.MapControllers();
@@ -80,6 +103,6 @@ app.MapGet("/health", (AppDbContext db, IConnectionMultiplexer mux) =>
     return dbOk && redisOk
         ? Results.Ok(new { db = dbOk, redis = redisOk })
         : Results.Problem($"db={dbOk}, redis={redisOk}");
-});
+}).AllowAnonymous();              // ← để healthcheck không bị 401
 
 app.Run();
