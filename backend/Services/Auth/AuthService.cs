@@ -38,6 +38,7 @@ public class AuthService : IAuthService
 
         var user = await _context.Users
             .Include(u => u.Role)
+            .Include(u => u.Department)
             .FirstOrDefaultAsync(u => u.Username == username && !u.IsDeleted, ct);
 
         // 1) không tìm thấy → câu chung, không tiết lộ username có tồn tại
@@ -72,7 +73,7 @@ public class AuthService : IAuthService
         if (!user.IsActive)
             return new LoginResponse { Success = false, Message = "Tài khoản đã bị khoá" };
 
-        if (user.Role is null)
+        if (user.Role is null || user.Role.IsDeleted)
             return new LoginResponse { Success = false, Message = "Vai trò không hợp lệ" };
 
         // 5) cập nhật trạng thái + tạo phiên
@@ -97,7 +98,160 @@ public class AuthService : IAuthService
         _context.UserSessions.Add(session);
         await _context.SaveChangesAsync(ct);              // SessionId có sau bước này
 
-        // 6) access token
+        return await IssueAuthResponseAsync(user, session, refreshToken.Token, now, "Không ghi được session vào Redis", ct);
+    }
+
+    public async Task<RegisterResponse> Register(RegisterRequest request, CancellationToken ct = default)
+    {
+        var username = request.Username.Trim();
+        var email = string.IsNullOrWhiteSpace(request.Email) ? null : request.Email.Trim();
+        var employeeCode = string.IsNullOrWhiteSpace(request.EmployeeCode) ? null : request.EmployeeCode.Trim();
+        var phone = string.IsNullOrWhiteSpace(request.Phone) ? null : request.Phone.Trim();
+        var position = string.IsNullOrWhiteSpace(request.Position) ? null : request.Position.Trim();
+
+        var usernameExists = await _context.Users
+            .AnyAsync(u => u.Username == username && !u.IsDeleted, ct);
+        if (usernameExists)
+            return new RegisterResponse { Success = false, Message = "Tên đăng nhập đã tồn tại" };
+
+        if (email is not null)
+        {
+            var emailExists = await _context.Users
+                .AnyAsync(u => u.Email == email && !u.IsDeleted, ct);
+            if (emailExists)
+                return new RegisterResponse { Success = false, Message = "Email này đã được sử dụng" };
+        }
+
+        if (employeeCode is not null)
+        {
+            var empCodeExists = await _context.Users
+                .AnyAsync(u => u.EmployeeCode == employeeCode && !u.IsDeleted, ct);
+            if (empCodeExists)
+                return new RegisterResponse { Success = false, Message = "Mã nhân viên đã tồn tại" };
+        }
+
+        var roleCode = request.RoleCode.Trim().ToUpperInvariant();
+        var role = await _context.Roles
+            .FirstOrDefaultAsync(r => r.RoleCode == roleCode && !r.IsDeleted, ct);
+        if (role is null)
+            return new RegisterResponse { Success = false, Message = "Vai trò không hợp lệ" };
+
+        if (request.DepartmentId.HasValue)
+        {
+            var deptExists = await _context.Departments
+                .AnyAsync(d => d.DepartmentId == request.DepartmentId.Value && !d.IsDeleted, ct);
+            if (!deptExists)
+                return new RegisterResponse { Success = false, Message = "Phòng ban không hợp lệ" };
+        }
+
+        var now = DateTime.UtcNow;
+        var user = new User
+        {
+            RoleId = role.RoleId,
+            DepartmentId = request.DepartmentId,
+            EmployeeCode = employeeCode,
+            Username = username,
+            FullName = request.FullName.Trim(),
+            Email = email,
+            Phone = phone,
+            Position = position,
+            PasswordHash = BCrypt.Net.BCrypt.HashPassword(request.Password),
+            IsActive = true,
+            IsDeleted = false,
+            FailedLoginCount = 0,
+            CreatedAt = now,
+            UpdatedAt = now
+        };
+
+        _context.Users.Add(user);
+        await _context.SaveChangesAsync(ct);
+
+        return new RegisterResponse
+        {
+            Success = true,
+            Message = "Tạo thành công tài khoản",
+            UserId = user.UserId
+        };
+    }
+
+    public async Task<LoginResponse> Refresh(string rawRefreshToken, string? ip, string userAgent,
+                                          CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(rawRefreshToken))
+            return new LoginResponse { Success = false, Message = "Không có phiên đăng nhập" };
+
+        var hash = _tokens.HashToken(rawRefreshToken);
+        var now = DateTime.UtcNow;
+
+        var session = await _context.UserSessions
+            .FirstOrDefaultAsync(s => s.RefreshTokenHash == hash
+                                   && s.RevokedAt == null
+                                   && s.ExpiresAt > now, ct);
+
+        if (session is null)
+            return new LoginResponse { Success = false, Message = "Phiên đăng nhập không hợp lệ hoặc đã hết hạn" };
+
+        var user = await _context.Users
+            .Include(u => u.Role)
+            .Include(u => u.Department)
+            .FirstOrDefaultAsync(u => u.UserId == session.UserId && !u.IsDeleted, ct);
+
+        if (user is null || !user.IsActive || user.Role is null || user.Role.IsDeleted)
+        {
+            session.RevokedAt = now;
+            session.RevokedReason = "user_invalid";
+            await _context.SaveChangesAsync(ct);
+            return new LoginResponse { Success = false, Message = "Tài khoản không còn hiệu lực" };
+        }
+
+        var newRefresh = _tokens.GenerateRefreshToken();
+
+        session.RefreshTokenHash = newRefresh.Hash;   // token cũ mất hiệu lực từ đây
+        session.LastUsedAt = now;
+        session.ExpiresAt = now.AddDays(RefreshTokenDays);
+        session.IpAddress = ip;
+        session.UserAgent = userAgent;
+
+        await _context.SaveChangesAsync(ct);
+
+        return await IssueAuthResponseAsync(user, session, newRefresh.Token, now, "Không ghi được session vào Redis khi refresh", ct);
+    }
+
+    public async Task<bool> Logout(Guid sessionId, int userId, CancellationToken ct = default)
+    {
+        var session = await _context.UserSessions
+            .FirstOrDefaultAsync(s => s.SessionId == sessionId && s.UserId == userId, ct);
+
+        if (session is null)
+            return false;
+
+        if (session.RevokedAt is null)
+        {
+            session.RevokedAt = DateTime.UtcNow;
+            session.RevokedReason = "logout";
+            await _context.SaveChangesAsync(ct);
+        }
+
+        try
+        {
+            await _redis.GetDatabase().KeyDeleteAsync($"auth:session:{sessionId}");
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Không xoá được session Redis khi logout");
+        }
+
+        return true;
+    }
+
+    private async Task<LoginResponse> IssueAuthResponseAsync(
+        User user,
+        UserSession session,
+        string rawRefreshToken,
+        DateTime now,
+        string redisWarnMessage,
+        CancellationToken ct)
+    {
         var claims = new List<Claim>
         {
             new(ClaimTypes.NameIdentifier, user.UserId.ToString()),
@@ -109,11 +263,9 @@ public class AuthService : IAuthService
 
         var tokenResult = _tokens.GenerateAccessToken(claims);
 
-        // 7) cache phiên (mất Redis không ảnh hưởng đăng nhập)
         try
         {
             var ttl = (tokenResult.ExpiresAt - now) + TimeSpan.FromMinutes(5);
-
             await _redis.GetDatabase().StringSetAsync(
                 $"auth:session:{session.SessionId}",
                 JsonSerializer.Serialize(new
@@ -126,59 +278,51 @@ public class AuthService : IAuthService
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex, "Không ghi được session vào Redis");
+            _logger.LogWarning(ex, redisWarnMessage);
         }
+
+        var permissions = await GetPermissionsForRoleAsync(user.RoleId, ct);
 
         return new LoginResponse
         {
             Success = true,
             AccessToken = tokenResult.Token,
             ExpiresAt = tokenResult.ExpiresAt,
-            RefreshToken = refreshToken.Token,            // token thô → controller ghi cookie
+            RefreshToken = rawRefreshToken,
             User = new UserInfoDto
             {
                 UserId = user.UserId,
+                EmployeeCode = user.EmployeeCode,
                 Username = user.Username,
                 FullName = user.FullName,
+                Email = user.Email,
+                Phone = user.Phone,
+                Position = user.Position,
                 RoleCode = user.Role.RoleCode,
-                RoleName = user.Role.RoleName
+                RoleName = user.Role.RoleName,
+                DepartmentId = user.DepartmentId,
+                DepartmentName = user.Department?.DepartmentName,
+                Permissions = permissions
             }
         };
     }
 
-    public async Task<RegisterResponse> Register(RegisterRequest request, CancellationToken ct = default)
+    private async Task<List<string>> GetPermissionsForRoleAsync(int roleId, CancellationToken ct)
     {
-        var username = request.Username.Trim();
+        var rolePerms = await _context.RolePermissions
+            .Include(rp => rp.Permission)
+            .Where(rp => rp.RoleId == roleId)
+            .ToListAsync(ct);
 
-        var exists = await _context.Users
-            .AnyAsync(u => u.Username == username && !u.IsDeleted, ct);
-        if (exists)
-            return new RegisterResponse { Success = false, Message = "Tên đăng nhập đã tồn tại" };
-
-        var role = await _context.Roles
-            .FirstOrDefaultAsync(r => r.RoleCode == request.RoleCode && !r.IsDeleted, ct);
-        if (role is null)
-            return new RegisterResponse { Success = false, Message = "Vai trò không hợp lệ" };
-
-        var now = DateTime.UtcNow;
-        var user = new User
+        var result = new List<string>();
+        foreach (var rp in rolePerms)
         {
-            RoleId = role.RoleId,
-            Username = username,
-            FullName = request.FullName.Trim(),
-            Email = string.IsNullOrWhiteSpace(request.Email) ? null : request.Email.Trim(),
-            Phone = string.IsNullOrWhiteSpace(request.Phone) ? null : request.Phone.Trim(),
-            PasswordHash = BCrypt.Net.BCrypt.HashPassword(request.Password),
-            IsActive = true,
-            IsDeleted = false,
-            FailedLoginCount = 0,
-            CreatedAt = now,
-            UpdatedAt = now
-        };
-
-        _context.Users.Add(user);
-        await _context.SaveChangesAsync(ct);
-
-        return new RegisterResponse { Success = true, Message = "Tạo thành công tài khoản" };
+            var code = rp.Permission.PermissionCode;
+            if (rp.CanView) result.Add($"{code}.view");
+            if (rp.CanCreate) result.Add($"{code}.create");
+            if (rp.CanUpdate) result.Add($"{code}.update");
+            if (rp.CanDelete) result.Add($"{code}.delete");
+        }
+        return result;
     }
 }

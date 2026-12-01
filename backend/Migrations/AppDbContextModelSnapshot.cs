@@ -35,6 +35,9 @@ namespace backend.Migrations
                         .HasMaxLength(30)
                         .HasColumnType("nvarchar(30)");
 
+                    b.Property<DateTime?>("AssignedDate")
+                        .HasColumnType("datetime2");
+
                     b.Property<int?>("AssignedUserId")
                         .HasColumnType("int");
 
@@ -53,7 +56,18 @@ namespace backend.Migrations
                     b.Property<int?>("CreatedBy")
                         .HasColumnType("int");
 
+                    b.Property<int?>("DepartmentId")
+                        .HasColumnType("int");
+
                     b.Property<string>("Description")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("HandoverStatus")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("ImageUrl")
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
 
@@ -100,6 +114,8 @@ namespace backend.Migrations
 
                     b.HasIndex("CategoryId");
 
+                    b.HasIndex("DepartmentId");
+
                     b.HasIndex("LocationId");
 
                     b.HasIndex("SerialNumber")
@@ -109,6 +125,127 @@ namespace backend.Migrations
                     b.HasIndex("StatusId");
 
                     b.ToTable("Assets");
+                });
+
+            modelBuilder.Entity("SecuAsset.Api.Models.AssetAssignment", b =>
+                {
+                    b.Property<int>("AssignmentId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("AssignmentId"));
+
+                    b.Property<int>("AssetId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("AssignedById")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("AssignedDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("AssignmentCode")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<DateTime?>("ConfirmedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("DepartmentId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("EmployeeId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("HandoverStatus")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<int?>("LocationId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.HasKey("AssignmentId");
+
+                    b.HasIndex("AssetId");
+
+                    b.HasIndex("AssignedById");
+
+                    b.HasIndex("AssignmentCode")
+                        .IsUnique();
+
+                    b.HasIndex("DepartmentId");
+
+                    b.HasIndex("EmployeeId");
+
+                    b.HasIndex("LocationId");
+
+                    b.ToTable("AssetAssignments");
+                });
+
+            modelBuilder.Entity("SecuAsset.Api.Models.AssetReturn", b =>
+                {
+                    b.Property<int>("ReturnId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("ReturnId"));
+
+                    b.Property<int>("AssetId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ConditionAfterReturn")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("PreviousUserId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ProcessedById")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("ReturnCode")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<DateTime>("ReturnDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("ReturnLocationId")
+                        .HasColumnType("int");
+
+                    b.HasKey("ReturnId");
+
+                    b.HasIndex("AssetId");
+
+                    b.HasIndex("PreviousUserId");
+
+                    b.HasIndex("ProcessedById");
+
+                    b.HasIndex("ReturnCode")
+                        .IsUnique();
+
+                    b.HasIndex("ReturnLocationId");
+
+                    b.ToTable("AssetReturns");
                 });
 
             modelBuilder.Entity("SecuAsset.Api.Models.AssetStatus", b =>
@@ -141,6 +278,13 @@ namespace backend.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)");
 
+                    b.Property<string>("Tone")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasDefaultValue("slate");
+
                     b.HasKey("StatusId");
 
                     b.HasIndex("StatusCode")
@@ -157,6 +301,10 @@ namespace backend.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("HistoryId"));
 
+                    b.Property<string>("ActorName")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
                     b.Property<int>("AssetId")
                         .HasColumnType("int");
 
@@ -166,7 +314,14 @@ namespace backend.Migrations
                     b.Property<int?>("ChangedBy")
                         .HasColumnType("int");
 
-                    b.Property<int>("NewStatusId")
+                    b.Property<string>("EventType")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)")
+                        .HasDefaultValue("UPDATE");
+
+                    b.Property<int?>("NewStatusId")
                         .HasColumnType("int");
 
                     b.Property<string>("Note")
@@ -187,6 +342,68 @@ namespace backend.Migrations
                     b.HasIndex("OldStatusId");
 
                     b.ToTable("AssetStatusHistories");
+                });
+
+            modelBuilder.Entity("SecuAsset.Api.Models.AssetTransfer", b =>
+                {
+                    b.Property<int>("TransferId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("TransferId"));
+
+                    b.Property<int>("AssetId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("FromDepartmentId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("FromLocationId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ProcessedById")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<int?>("ToDepartmentId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ToLocationId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("TransferCode")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<DateTime>("TransferDate")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("TransferId");
+
+                    b.HasIndex("AssetId");
+
+                    b.HasIndex("FromDepartmentId");
+
+                    b.HasIndex("FromLocationId");
+
+                    b.HasIndex("ProcessedById");
+
+                    b.HasIndex("ToDepartmentId");
+
+                    b.HasIndex("ToLocationId");
+
+                    b.HasIndex("TransferCode")
+                        .IsUnique();
+
+                    b.ToTable("AssetTransfers");
                 });
 
             modelBuilder.Entity("SecuAsset.Api.Models.Attachment", b =>
@@ -226,6 +443,9 @@ namespace backend.Migrations
                     b.Property<int?>("RecordId")
                         .HasColumnType("int");
 
+                    b.Property<int?>("RepairRequestId")
+                        .HasColumnType("int");
+
                     b.Property<DateTime>("UploadedAt")
                         .HasColumnType("datetime2");
 
@@ -237,6 +457,8 @@ namespace backend.Migrations
                     b.HasIndex("AssetId");
 
                     b.HasIndex("RecordId");
+
+                    b.HasIndex("RepairRequestId");
 
                     b.HasIndex("UploadedBy");
 
@@ -255,6 +477,14 @@ namespace backend.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)");
 
+                    b.Property<string>("ActorEmail")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("ActorName")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
                     b.Property<DateTime>("CreatedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("datetime2")
@@ -272,11 +502,30 @@ namespace backend.Migrations
                         .HasMaxLength(45)
                         .HasColumnType("nvarchar(45)");
 
+                    b.Property<string>("Module")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
                     b.Property<string>("NewValue")
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("OldValue")
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("RoleCode")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasDefaultValue("SUCCESS");
+
+                    b.Property<string>("TargetSummary")
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)");
 
                     b.Property<int?>("UserId")
                         .HasColumnType("int");
@@ -309,12 +558,29 @@ namespace backend.Migrations
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("datetime2");
 
+                    b.Property<int>("DepreciationYears")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(5);
+
                     b.Property<string>("Description")
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
 
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true);
+
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("bit");
+
+                    b.Property<string>("Prefix")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(15)
+                        .HasColumnType("nvarchar(15)")
+                        .HasDefaultValue("AST");
 
                     b.HasKey("CategoryId");
 
@@ -322,6 +588,61 @@ namespace backend.Migrations
                         .IsUnique();
 
                     b.ToTable("Categories");
+                });
+
+            modelBuilder.Entity("SecuAsset.Api.Models.Department", b =>
+                {
+                    b.Property<int>("DepartmentId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("DepartmentId"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasDefaultValueSql("SYSUTCDATETIME()");
+
+                    b.Property<string>("DepartmentCode")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("DepartmentName")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true);
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("LocationNote")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("ManagerName")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("Phone")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.HasKey("DepartmentId");
+
+                    b.HasIndex("DepartmentCode")
+                        .IsUnique();
+
+                    b.ToTable("Departments");
                 });
 
             modelBuilder.Entity("SecuAsset.Api.Models.Location", b =>
@@ -332,12 +653,34 @@ namespace backend.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("LocationId"));
 
+                    b.Property<string>("AreaType")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("Building")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<int>("Capacity")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(20);
+
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("datetime2");
 
                     b.Property<string>("Description")
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("Floor")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true);
 
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("bit");
@@ -352,11 +695,15 @@ namespace backend.Migrations
 
                     b.Property<string>("LocationName")
                         .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
 
                     b.Property<int?>("ParentId")
                         .HasColumnType("int");
+
+                    b.Property<string>("Room")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
 
                     b.HasKey("LocationId");
 
@@ -395,9 +742,16 @@ namespace backend.Migrations
                         .HasMaxLength(1000)
                         .HasColumnType("nvarchar(1000)");
 
+                    b.Property<string>("RecordCode")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
                     b.Property<string>("RecordType")
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
+
+                    b.Property<int?>("RepairRequestId")
+                        .HasColumnType("int");
 
                     b.Property<string>("Result")
                         .HasMaxLength(500)
@@ -409,8 +763,12 @@ namespace backend.Migrations
                     b.Property<DateTime?>("StartedAt")
                         .HasColumnType("datetime2");
 
-                    b.Property<byte>("Status")
-                        .HasColumnType("tinyint");
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)")
+                        .HasDefaultValue("SCHEDULED");
 
                     b.Property<int?>("TechnicianId")
                         .HasColumnType("int");
@@ -418,6 +776,12 @@ namespace backend.Migrations
                     b.HasKey("RecordId");
 
                     b.HasIndex("AssetId");
+
+                    b.HasIndex("RecordCode")
+                        .IsUnique()
+                        .HasFilter("[RecordCode] IS NOT NULL");
+
+                    b.HasIndex("RepairRequestId");
 
                     b.HasIndex("ScheduleId");
 
@@ -440,6 +804,12 @@ namespace backend.Migrations
                     b.Property<int?>("AssignedTo")
                         .HasColumnType("int");
 
+                    b.Property<DateTime?>("CompletedDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<decimal>("Cost")
+                        .HasColumnType("decimal(18,2)");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
 
@@ -452,8 +822,33 @@ namespace backend.Migrations
                     b.Property<DateTime?>("LastDoneDate")
                         .HasColumnType("datetime2");
 
+                    b.Property<string>("MaintenanceCode")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("MaintenanceType")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
                     b.Property<DateTime?>("NextDueDate")
                         .HasColumnType("datetime2");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<DateTime?>("ScheduledDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("TechnicianName")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
 
                     b.Property<string>("Title")
                         .IsRequired()
@@ -466,7 +861,54 @@ namespace backend.Migrations
 
                     b.HasIndex("AssignedTo");
 
+                    b.HasIndex("MaintenanceCode")
+                        .IsUnique()
+                        .HasFilter("[MaintenanceCode] IS NOT NULL");
+
                     b.ToTable("MaintenanceSchedules");
+                });
+
+            modelBuilder.Entity("SecuAsset.Api.Models.Notification", b =>
+                {
+                    b.Property<int>("NotificationId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("NotificationId"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsRead")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Message")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("TargetRoleCode")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<int?>("TargetUserId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.HasKey("NotificationId");
+
+                    b.HasIndex("TargetUserId");
+
+                    b.ToTable("Notifications");
                 });
 
             modelBuilder.Entity("SecuAsset.Api.Models.Permission", b =>
@@ -538,6 +980,88 @@ namespace backend.Migrations
                     b.ToTable("QRCodes");
                 });
 
+            modelBuilder.Entity("SecuAsset.Api.Models.RepairRequest", b =>
+                {
+                    b.Property<int>("RequestId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("RequestId"));
+
+                    b.Property<int>("AssetId")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("Cost")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("ImageUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("IssueType")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<int?>("ManagerId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ManagerNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("Priority")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("RequestCode")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("RequestType")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<int>("RequesterId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Resolution")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("RequestId");
+
+                    b.HasIndex("AssetId");
+
+                    b.HasIndex("ManagerId");
+
+                    b.HasIndex("RequestCode")
+                        .IsUnique();
+
+                    b.HasIndex("RequesterId");
+
+                    b.ToTable("RepairRequests");
+                });
+
             modelBuilder.Entity("SecuAsset.Api.Models.Role", b =>
                 {
                     b.Property<int>("RoleId")
@@ -598,6 +1122,178 @@ namespace backend.Migrations
                     b.ToTable("RolePermissions");
                 });
 
+            modelBuilder.Entity("SecuAsset.Api.Models.Stocktake", b =>
+                {
+                    b.Property<int>("StocktakeId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("StocktakeId"));
+
+                    b.Property<int>("AuditorId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("CompletedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("CreatedDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("StocktakeCode")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.HasKey("StocktakeId");
+
+                    b.HasIndex("AuditorId");
+
+                    b.HasIndex("StocktakeCode")
+                        .IsUnique();
+
+                    b.ToTable("Stocktakes");
+                });
+
+            modelBuilder.Entity("SecuAsset.Api.Models.StocktakeItem", b =>
+                {
+                    b.Property<int>("StocktakeItemId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("StocktakeItemId"));
+
+                    b.Property<int?>("ActualLocationId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ActualStatusCode")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<int>("AssetId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("ExpectedLocationId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ExpectedStatusCode")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("Result")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<int>("StocktakeId")
+                        .HasColumnType("int");
+
+                    b.HasKey("StocktakeItemId");
+
+                    b.HasIndex("ActualLocationId");
+
+                    b.HasIndex("AssetId");
+
+                    b.HasIndex("ExpectedLocationId");
+
+                    b.HasIndex("StocktakeId");
+
+                    b.ToTable("StocktakeItems");
+                });
+
+            modelBuilder.Entity("SecuAsset.Api.Models.SystemSetting", b =>
+                {
+                    b.Property<int>("SettingId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("AdminContactEmail")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("AdminContactName")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("AdminContactPhone")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<bool>("CompactSidebarDefault")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("CompanyName")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<bool>("EnableBrowserAlert")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("EnableEmailNotification")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Hotline")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<int>("MaintenanceReminderDays")
+                        .HasColumnType("int");
+
+                    b.Property<string>("PrimaryTheme")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<int>("SessionTimeoutMinutes")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("ShowBreadcrumb")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("SupportEmail")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("SystemName")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("SystemSubtitle")
+                        .HasMaxLength(250)
+                        .HasColumnType("nvarchar(250)");
+
+                    b.Property<string>("Timezone")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("WarrantyAlertDays")
+                        .HasColumnType("int");
+
+                    b.HasKey("SettingId");
+
+                    b.ToTable("SystemSettings");
+                });
+
             modelBuilder.Entity("SecuAsset.Api.Models.User", b =>
                 {
                     b.Property<int>("UserId")
@@ -611,9 +1307,16 @@ namespace backend.Migrations
                         .HasColumnType("datetime2")
                         .HasDefaultValueSql("SYSUTCDATETIME()");
 
+                    b.Property<int?>("DepartmentId")
+                        .HasColumnType("int");
+
                     b.Property<string>("Email")
                         .HasMaxLength(150)
                         .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("EmployeeCode")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
 
                     b.Property<byte>("FailedLoginCount")
                         .HasColumnType("tinyint");
@@ -643,6 +1346,10 @@ namespace backend.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
 
+                    b.Property<string>("Position")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
                     b.Property<int>("RoleId")
                         .HasColumnType("int");
 
@@ -656,9 +1363,15 @@ namespace backend.Migrations
 
                     b.HasKey("UserId");
 
+                    b.HasIndex("DepartmentId");
+
                     b.HasIndex("Email")
                         .IsUnique()
                         .HasFilter("[Email] IS NOT NULL");
+
+                    b.HasIndex("EmployeeCode")
+                        .IsUnique()
+                        .HasFilter("[EmployeeCode] IS NOT NULL");
 
                     b.HasIndex("RoleId");
 
@@ -720,7 +1433,8 @@ namespace backend.Migrations
                 {
                     b.HasOne("SecuAsset.Api.Models.User", "AssignedUser")
                         .WithMany()
-                        .HasForeignKey("AssignedUserId");
+                        .HasForeignKey("AssignedUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("SecuAsset.Api.Models.Category", "Category")
                         .WithMany("Assets")
@@ -728,9 +1442,15 @@ namespace backend.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("SecuAsset.Api.Models.Department", "Department")
+                        .WithMany("Assets")
+                        .HasForeignKey("DepartmentId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("SecuAsset.Api.Models.Location", "Location")
                         .WithMany("Assets")
-                        .HasForeignKey("LocationId");
+                        .HasForeignKey("LocationId")
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("SecuAsset.Api.Models.AssetStatus", "Status")
                         .WithMany("Assets")
@@ -742,9 +1462,86 @@ namespace backend.Migrations
 
                     b.Navigation("Category");
 
+                    b.Navigation("Department");
+
                     b.Navigation("Location");
 
                     b.Navigation("Status");
+                });
+
+            modelBuilder.Entity("SecuAsset.Api.Models.AssetAssignment", b =>
+                {
+                    b.HasOne("SecuAsset.Api.Models.Asset", "Asset")
+                        .WithMany("Assignments")
+                        .HasForeignKey("AssetId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SecuAsset.Api.Models.User", "AssignedBy")
+                        .WithMany()
+                        .HasForeignKey("AssignedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SecuAsset.Api.Models.Department", "Department")
+                        .WithMany()
+                        .HasForeignKey("DepartmentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SecuAsset.Api.Models.User", "Employee")
+                        .WithMany()
+                        .HasForeignKey("EmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SecuAsset.Api.Models.Location", "Location")
+                        .WithMany()
+                        .HasForeignKey("LocationId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Asset");
+
+                    b.Navigation("AssignedBy");
+
+                    b.Navigation("Department");
+
+                    b.Navigation("Employee");
+
+                    b.Navigation("Location");
+                });
+
+            modelBuilder.Entity("SecuAsset.Api.Models.AssetReturn", b =>
+                {
+                    b.HasOne("SecuAsset.Api.Models.Asset", "Asset")
+                        .WithMany("Returns")
+                        .HasForeignKey("AssetId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SecuAsset.Api.Models.User", "PreviousUser")
+                        .WithMany()
+                        .HasForeignKey("PreviousUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("SecuAsset.Api.Models.User", "ProcessedBy")
+                        .WithMany()
+                        .HasForeignKey("ProcessedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SecuAsset.Api.Models.Location", "ReturnLocation")
+                        .WithMany()
+                        .HasForeignKey("ReturnLocationId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Asset");
+
+                    b.Navigation("PreviousUser");
+
+                    b.Navigation("ProcessedBy");
+
+                    b.Navigation("ReturnLocation");
                 });
 
             modelBuilder.Entity("SecuAsset.Api.Models.AssetStatusHistory", b =>
@@ -763,8 +1560,7 @@ namespace backend.Migrations
                     b.HasOne("SecuAsset.Api.Models.AssetStatus", "NewStatus")
                         .WithMany()
                         .HasForeignKey("NewStatusId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("SecuAsset.Api.Models.AssetStatus", "OldStatus")
                         .WithMany()
@@ -780,6 +1576,54 @@ namespace backend.Migrations
                     b.Navigation("OldStatus");
                 });
 
+            modelBuilder.Entity("SecuAsset.Api.Models.AssetTransfer", b =>
+                {
+                    b.HasOne("SecuAsset.Api.Models.Asset", "Asset")
+                        .WithMany("Transfers")
+                        .HasForeignKey("AssetId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SecuAsset.Api.Models.Department", "FromDepartment")
+                        .WithMany()
+                        .HasForeignKey("FromDepartmentId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("SecuAsset.Api.Models.Location", "FromLocation")
+                        .WithMany()
+                        .HasForeignKey("FromLocationId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("SecuAsset.Api.Models.User", "ProcessedBy")
+                        .WithMany()
+                        .HasForeignKey("ProcessedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SecuAsset.Api.Models.Department", "ToDepartment")
+                        .WithMany()
+                        .HasForeignKey("ToDepartmentId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("SecuAsset.Api.Models.Location", "ToLocation")
+                        .WithMany()
+                        .HasForeignKey("ToLocationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Asset");
+
+                    b.Navigation("FromDepartment");
+
+                    b.Navigation("FromLocation");
+
+                    b.Navigation("ProcessedBy");
+
+                    b.Navigation("ToDepartment");
+
+                    b.Navigation("ToLocation");
+                });
+
             modelBuilder.Entity("SecuAsset.Api.Models.Attachment", b =>
                 {
                     b.HasOne("SecuAsset.Api.Models.Asset", "Asset")
@@ -790,6 +1634,11 @@ namespace backend.Migrations
                         .WithMany("Attachments")
                         .HasForeignKey("RecordId");
 
+                    b.HasOne("SecuAsset.Api.Models.RepairRequest", "RepairRequest")
+                        .WithMany("Attachments")
+                        .HasForeignKey("RepairRequestId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("SecuAsset.Api.Models.User", "Uploader")
                         .WithMany()
                         .HasForeignKey("UploadedBy")
@@ -798,6 +1647,8 @@ namespace backend.Migrations
                     b.Navigation("Asset");
 
                     b.Navigation("Record");
+
+                    b.Navigation("RepairRequest");
 
                     b.Navigation("Uploader");
                 });
@@ -829,6 +1680,11 @@ namespace backend.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("SecuAsset.Api.Models.RepairRequest", "RepairRequest")
+                        .WithMany()
+                        .HasForeignKey("RepairRequestId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("SecuAsset.Api.Models.MaintenanceSchedule", "Schedule")
                         .WithMany("Records")
                         .HasForeignKey("ScheduleId");
@@ -838,6 +1694,8 @@ namespace backend.Migrations
                         .HasForeignKey("TechnicianId");
 
                     b.Navigation("Asset");
+
+                    b.Navigation("RepairRequest");
 
                     b.Navigation("Schedule");
 
@@ -862,6 +1720,16 @@ namespace backend.Migrations
                     b.Navigation("AssignedUser");
                 });
 
+            modelBuilder.Entity("SecuAsset.Api.Models.Notification", b =>
+                {
+                    b.HasOne("SecuAsset.Api.Models.User", "TargetUser")
+                        .WithMany()
+                        .HasForeignKey("TargetUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("TargetUser");
+                });
+
             modelBuilder.Entity("SecuAsset.Api.Models.QrCode", b =>
                 {
                     b.HasOne("SecuAsset.Api.Models.Asset", "Asset")
@@ -871,6 +1739,32 @@ namespace backend.Migrations
                         .IsRequired();
 
                     b.Navigation("Asset");
+                });
+
+            modelBuilder.Entity("SecuAsset.Api.Models.RepairRequest", b =>
+                {
+                    b.HasOne("SecuAsset.Api.Models.Asset", "Asset")
+                        .WithMany("RepairRequests")
+                        .HasForeignKey("AssetId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SecuAsset.Api.Models.User", "Manager")
+                        .WithMany()
+                        .HasForeignKey("ManagerId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("SecuAsset.Api.Models.User", "Requester")
+                        .WithMany()
+                        .HasForeignKey("RequesterId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Asset");
+
+                    b.Navigation("Manager");
+
+                    b.Navigation("Requester");
                 });
 
             modelBuilder.Entity("SecuAsset.Api.Models.RolePermission", b =>
@@ -892,13 +1786,64 @@ namespace backend.Migrations
                     b.Navigation("Role");
                 });
 
+            modelBuilder.Entity("SecuAsset.Api.Models.Stocktake", b =>
+                {
+                    b.HasOne("SecuAsset.Api.Models.User", "Auditor")
+                        .WithMany()
+                        .HasForeignKey("AuditorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Auditor");
+                });
+
+            modelBuilder.Entity("SecuAsset.Api.Models.StocktakeItem", b =>
+                {
+                    b.HasOne("SecuAsset.Api.Models.Location", "ActualLocation")
+                        .WithMany()
+                        .HasForeignKey("ActualLocationId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("SecuAsset.Api.Models.Asset", "Asset")
+                        .WithMany("StocktakeItems")
+                        .HasForeignKey("AssetId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SecuAsset.Api.Models.Location", "ExpectedLocation")
+                        .WithMany()
+                        .HasForeignKey("ExpectedLocationId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("SecuAsset.Api.Models.Stocktake", "Stocktake")
+                        .WithMany("Items")
+                        .HasForeignKey("StocktakeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("ActualLocation");
+
+                    b.Navigation("Asset");
+
+                    b.Navigation("ExpectedLocation");
+
+                    b.Navigation("Stocktake");
+                });
+
             modelBuilder.Entity("SecuAsset.Api.Models.User", b =>
                 {
+                    b.HasOne("SecuAsset.Api.Models.Department", "Department")
+                        .WithMany("Users")
+                        .HasForeignKey("DepartmentId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("SecuAsset.Api.Models.Role", "Role")
                         .WithMany("Users")
                         .HasForeignKey("RoleId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.Navigation("Department");
 
                     b.Navigation("Role");
                 });
@@ -916,6 +1861,8 @@ namespace backend.Migrations
 
             modelBuilder.Entity("SecuAsset.Api.Models.Asset", b =>
                 {
+                    b.Navigation("Assignments");
+
                     b.Navigation("Attachments");
 
                     b.Navigation("MaintenanceRecords");
@@ -924,7 +1871,15 @@ namespace backend.Migrations
 
                     b.Navigation("QrCodes");
 
+                    b.Navigation("RepairRequests");
+
+                    b.Navigation("Returns");
+
                     b.Navigation("StatusHistories");
+
+                    b.Navigation("StocktakeItems");
+
+                    b.Navigation("Transfers");
                 });
 
             modelBuilder.Entity("SecuAsset.Api.Models.AssetStatus", b =>
@@ -935,6 +1890,13 @@ namespace backend.Migrations
             modelBuilder.Entity("SecuAsset.Api.Models.Category", b =>
                 {
                     b.Navigation("Assets");
+                });
+
+            modelBuilder.Entity("SecuAsset.Api.Models.Department", b =>
+                {
+                    b.Navigation("Assets");
+
+                    b.Navigation("Users");
                 });
 
             modelBuilder.Entity("SecuAsset.Api.Models.Location", b =>
@@ -959,11 +1921,21 @@ namespace backend.Migrations
                     b.Navigation("RolePermissions");
                 });
 
+            modelBuilder.Entity("SecuAsset.Api.Models.RepairRequest", b =>
+                {
+                    b.Navigation("Attachments");
+                });
+
             modelBuilder.Entity("SecuAsset.Api.Models.Role", b =>
                 {
                     b.Navigation("RolePermissions");
 
                     b.Navigation("Users");
+                });
+
+            modelBuilder.Entity("SecuAsset.Api.Models.Stocktake", b =>
+                {
+                    b.Navigation("Items");
                 });
 
             modelBuilder.Entity("SecuAsset.Api.Models.User", b =>

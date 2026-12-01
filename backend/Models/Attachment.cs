@@ -9,6 +9,7 @@ public class Attachment
     [Key] public int AttachmentId { get; set; }
     public int? AssetId { get; set; }
     public int? RecordId { get; set; }
+    public int? RepairRequestId { get; set; }
     public int? UploadedBy { get; set; }
     [Required, MaxLength(255)] public string FileName { get; set; } = string.Empty;
     [Required, MaxLength(500)] public string FilePath { get; set; } = string.Empty;
@@ -20,5 +21,6 @@ public class Attachment
 
     public Asset? Asset { get; set; }
     public MaintenanceRecord? Record { get; set; }
+    public RepairRequest? RepairRequest { get; set; }
     public User? Uploader { get; set; }
 }
