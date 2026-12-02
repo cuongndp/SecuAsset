@@ -4,7 +4,7 @@ services:
     container_name: secuam-db
     environment:
       ACCEPT_EULA: "Y"
-      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD}
+      MSSQL_SA_PASSWORD: "SecuAsset@2026Strong!"
       MSSQL_PID: Developer
     ports:
       - "14330:1433"
@@ -44,9 +44,9 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       ASPNETCORE_URLS: "http://+:8080"
-      ConnectionStrings__Default: "Server=db,1433;Database=SecuAM;User Id=sa;Password=${MSSQL_SA_PASSWORD};TrustServerCertificate=True;Encrypt=False"
+      ConnectionStrings__Default: "Server=db,1433;Database=SecuAM;User Id=sa;Password=SecuAsset@2026Strong!;TrustServerCertificate=True;Encrypt=False"
       Redis__Connection: "redis:6379"
-      Jwt__Key: ${JWT_KEY}
+      Jwt__Key: "SecuAsset_Super_Secret_JWT_Key_2026_32Chars!"
       Jwt__Issuer: SecuAM
       Jwt__Audience: SecuAM.Web
     depends_on:

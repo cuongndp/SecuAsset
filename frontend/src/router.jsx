@@ -6,6 +6,14 @@ import StatusLabelsPage from './pages/admin/StatusLabelsPage';
 import LocationsPage from './pages/admin/LocationsPage';
 import AuditLogPage from './pages/admin/AuditLogPage';
 import SettingsPage from './pages/admin/SettingsPage';
+import AlertsPage from './pages/tech/AlertsPage';
+import MaintenancePage from './pages/tech/MaintenancePage';
+import MaintenanceFormPage from './pages/tech/MaintenanceFormPage';
+import MaintenanceDetailPage from './pages/tech/MaintenanceDetailPage';
+import MaintenanceTypesPage from './pages/tech/MaintenanceTypesPage';
+import QrGeneratePage from './pages/tech/QrGeneratePage';
+import QrPrintPage from './pages/tech/QrPrintPage';
+import QrScanPage from './pages/tech/QrScanPage';
 
 export const adminRoutes = [
   { path: '/admin/dashboard', element: <DashboardAdmin /> },
@@ -16,4 +24,12 @@ export const adminRoutes = [
   { path: '/admin/locations', element: <LocationsPage /> },
   { path: '/admin/audit-logs', element: <AuditLogPage /> },
   { path: '/admin/settings', element: <SettingsPage /> },
+  { path: '/tech/alerts', element: <AlertsPage /> },
+  { path: '/tech/maintenance', element: <MaintenancePage /> },
+  { path: '/tech/maintenance/new', element: <MaintenanceFormPage /> },
+  { path: '/tech/maintenance/:id', element: <MaintenanceDetailPage /> },
+  { path: '/tech/maintenance-types', element: <MaintenanceTypesPage /> },
+  { path: '/tech/qr-generate', element: <QrGeneratePage /> },
+  { path: '/tech/qr-print', element: <QrPrintPage /> },
+  { path: '/tech/qr-scan', element: <QrScanPage /> },
 ];
