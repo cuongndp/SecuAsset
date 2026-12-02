@@ -8,7 +8,8 @@ namespace SecuAsset.backend.Services.Token
         RefreshTokenResult GenerateRefreshToken(); //tạo refresh token
         AccessTokenResult GenerateAccessToken(IEnumerable<Claim> claims);
         public ClaimsPrincipal GetPrincipalFromExpiredToken(string token); //giải mã token
-                                                                           //Task<ServiceResult<string>> RefreshToken(RefreshTokenRequest token);
+        string HashToken(string token);
+
 
     }
 }

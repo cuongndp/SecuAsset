@@ -1,4 +1,6 @@
-﻿using System.Text;
+﻿using backend.Middleware;
+using backend.Services.Departments;
+using backend.Services.Users;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
@@ -7,7 +9,7 @@ using SecuAsset.Api.Data;
 using SecuAsset.backend.Services.Auth;                 // ← cho IAuthService/AuthService
 using SecuAsset.backend.Services.Token;
 using StackExchange.Redis;
-using backend.Middleware;             
+using System.Text;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -68,6 +70,8 @@ builder.Services.AddAuthorization(o =>
 
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<ITokenServices, TokenServices>();
+builder.Services.AddScoped<IDepartmentService, DepartmentService>();
+builder.Services.AddScoped<IUserService, UserService>();
 
 builder.Services.AddCors(o => o.AddPolicy("web", p => p
     .WithOrigins("http://localhost:8080")

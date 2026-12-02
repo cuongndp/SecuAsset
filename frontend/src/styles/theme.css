@@ -1,0 +1,50 @@
+:root {
+  --secuam-navy: #0b1f3a;
+  --secuam-navy-light: #132c4e;
+  --secuam-blue: #1d4ed8;
+  --secuam-blue-soft: #eff6ff;
+  --secuam-surface: #ffffff;
+  --secuam-bg: #f1f5f9;
+  --secuam-border: #e2e8f0;
+  --secuam-text: #0f172a;
+  --secuam-muted: #64748b;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    min-height: 100%;
+    font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  }
+}
+
+/* Custom scrollbar for enterprise tables and sidebars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+/* Print styling for PDF exports & handover sheets */
+@media print {
+  .no-print {
+    display: none !important;
+  }
+
+  body {
+    background: #ffffff !important;
+  }
+}

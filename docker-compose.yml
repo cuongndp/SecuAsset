@@ -62,14 +62,15 @@ services:
       - secuam-net
 
   web:
-    image: nginx:alpine
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
     container_name: secuam-web
     restart: unless-stopped
+    depends_on:
+      - api
     ports:
       - "8080:80"
-    volumes:
-      - ./frontend:/usr/share/nginx/html:ro
-      - ./frontend/nginx.conf:/etc/nginx/conf.d/default.conf:ro
     networks:
       - secuam-net
 

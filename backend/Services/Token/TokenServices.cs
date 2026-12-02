@@ -5,7 +5,6 @@ using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
-
 namespace SecuAsset.backend.Services.Token;
 
 public sealed record AccessTokenResult(string Token, DateTime ExpiresAt);

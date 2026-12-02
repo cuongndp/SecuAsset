@@ -1,16 +1,27 @@
-# React + Vite
+# SecuAM Frontend — Hệ thống Quản lý Tài sản & Thiết bị An ninh
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Frontend ReactJS (Vite + Tailwind CSS + React Router + Recharts + Lucide Icons) chạy độc lập hoàn toàn với dữ liệu mẫu (`mockData`) và lưu trạng thái trực tiếp trên `localStorage`.
 
-Currently, two official plugins are available:
+## Yêu cầu môi trường
+- Node.js >= 20
+- npm >= 10
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Hướng dẫn cài đặt và chạy dự án
+```bash
+cd Frontend
+npm install
+npm run dev
+```
 
-## React Compiler
+Mở trình duyệt tại địa chỉ hiển thị trên terminal (mặc định `http://localhost:5173`).
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Tài khoản đăng nhập mẫu
+- **Admin**: `admin@secuam.com` / `123456`
+- **Manager**: `manager@secuam.com` / `123456`
+- **Employee**: `employee@secuam.com` / `123456`
 
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+## Kiểm tra build
+```bash
+npm run lint
+npm run build
+```
