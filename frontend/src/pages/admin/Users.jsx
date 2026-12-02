@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Loader2, Lock, Pencil, Plus, Trash2, Unlock } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Loader2, Lock, Pencil, Plus, RefreshCw, Trash2, Unlock } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
 import { useData } from '../../hooks/useData';
 import { useToast } from '../../hooks/useToast';
 import { getDepartmentsApi } from '../../services/departmentService';
+import { getUsersApi } from '../../services/userService';
 import { PageHeader } from '../../components/common/PageHeader';
 import { DataTable } from '../../components/tables/DataTable';
 import { Badge } from '../../components/common/Badge';
@@ -43,6 +44,33 @@ export default function AdminUsers() {
   const [submitting, setSubmitting] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [apiDepartments, setApiDepartments] = useState([]);
+  const [apiUsers, setApiUsers] = useState([]);
+  const [loadingList, setLoadingList] = useState(false);
+
+  const loadApiUsers = useCallback(async () => {
+    if (!isApiSession) return;
+    setLoadingList(true);
+    try {
+      const list = await getUsersApi({
+        search,
+        role: roleFilter,
+        status: statusFilter,
+      });
+      setApiUsers(list);
+    } catch (err) {
+      toast.error(err?.message || 'Không thể tải danh sách tài khoản từ API.');
+    } finally {
+      setLoadingList(false);
+    }
+  }, [isApiSession, search, roleFilter, statusFilter, toast]);
+
+  useEffect(() => {
+    if (!isApiSession) return undefined;
+    const timer = setTimeout(() => {
+      loadApiUsers();
+    }, 200);
+    return () => clearTimeout(timer);
+  }, [isApiSession, loadApiUsers]);
 
   useEffect(() => {
     if (!isApiSession) return undefined;
@@ -81,11 +109,14 @@ export default function AdminUsers() {
     });
   }, [users, search, roleFilter, statusFilter]);
 
+  const tableData = isApiSession ? apiUsers : filteredUsers;
+
   const openCreateModal = () => {
     setEditingUser(null);
+    const baseCount = isApiSession ? apiUsers.length : users.length;
     setForm({
       ...EMPTY_FORM,
-      employeeCode: `SEC-${String(users.length + 1).padStart(3, '0')}`,
+      employeeCode: `SEC-${String(baseCount + 1).padStart(3, '0')}`,
       departmentId: effectiveDepartments[0]?.id ? String(effectiveDepartments[0].id) : '',
     });
     setErrors({});
@@ -190,18 +221,9 @@ export default function AdminUsers() {
         return;
       }
 
-      createUser(
-        {
-          ...form,
-          employeeCode: form.employeeCode.trim(),
-          username: form.username.trim(),
-          fullName: form.fullName.trim(),
-          email: form.email.trim() || `${form.username.trim()}@secuam.com`,
-        },
-        currentUser
-      );
       toast.success(res.message || `Đã đăng ký tài khoản ${form.username} qua API.`);
       setModalOpen(false);
+      await loadApiUsers();
       return;
     }
 
@@ -261,7 +283,7 @@ export default function AdminUsers() {
       render: (row) => (
         <div>
           <div className="text-xs font-medium text-slate-800">
-            {departmentMap[String(row.departmentId)] || 'Chưa phân bổ'}
+            {row.departmentName || departmentMap[String(row.departmentId)] || 'Chưa phân bổ'}
           </div>
           <div className="text-[11px] text-slate-500">{row.position || '—'}</div>
         </div>
@@ -342,24 +364,38 @@ export default function AdminUsers() {
         title="Quản lý Tài khoản Người dùng"
         description={
           isApiSession
-            ? 'Nút "Thêm tài khoản" gọi trực tiếp API POST /api/auth/register của Backend kèm JWT Bearer Token.'
+            ? 'Danh sách tài khoản đang đồng bộ trực tiếp từ Backend API (/api/users).'
             : 'Thêm mới, cập nhật thông tin, gán phòng ban, khóa/mở khóa và quản lý danh sách tài khoản truy cập SecuAM.'
         }
         actions={
-          <button
-            type="button"
-            onClick={openCreateModal}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-sm font-medium shadow-xs cursor-pointer"
-          >
-            <Plus className="w-4 h-4" />
-            {isApiSession ? 'Đăng ký tài khoản (API)' : 'Thêm tài khoản'}
-          </button>
+          <>
+            {isApiSession && (
+              <button
+                type="button"
+                onClick={loadApiUsers}
+                disabled={loadingList}
+                className="inline-flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-sm font-medium cursor-pointer"
+              >
+                <RefreshCw className={`w-4 h-4 ${loadingList ? 'animate-spin' : ''}`} />
+                Làm mới
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={openCreateModal}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-sm font-medium shadow-xs cursor-pointer"
+            >
+              <Plus className="w-4 h-4" />
+              {isApiSession ? 'Đăng ký tài khoản (API)' : 'Thêm tài khoản'}
+            </button>
+          </>
         }
       />
 
       <DataTable
         columns={columns}
-        data={filteredUsers}
+        data={tableData}
+        loading={isApiSession && loadingList}
         searchValue={search}
         onSearchChange={setSearch}
         searchPlaceholder="Tìm theo tên, username, email, mã NV..."
