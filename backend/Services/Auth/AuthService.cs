@@ -1,4 +1,5 @@
 ﻿using backend.Dtos.Auth;
+using backend.Dtos.Common;
 using Microsoft.EntityFrameworkCore;
 using SecuAsset.Api.Data;
 using SecuAsset.Api.Models;
@@ -171,6 +172,104 @@ public class AuthService : IAuthService
         return true;
     }
 
+    public async Task<ApiResponse<UserInfoDto>> GetMeAsync(int userId, CancellationToken ct = default)
+    {
+        var user = await _context.Users
+            .AsNoTracking()
+            .Include(u => u.Role)
+            .Include(u => u.Department)
+            .FirstOrDefaultAsync(u => u.UserId == userId && !u.IsDeleted && u.IsActive, ct);
+
+        if (user is null)
+            return ApiResponse<UserInfoDto>.Fail("Không tìm thấy thông tin tài khoản", "NOT_FOUND");
+
+        var dto = await BuildUserInfoAsync(user, ct);
+        return ApiResponse<UserInfoDto>.Ok(dto);
+    }
+
+    public async Task<ApiResponse<UserInfoDto>> UpdateProfileAsync(
+        int userId,
+        UpdateProfileRequest request,
+        CancellationToken ct = default)
+    {
+        var user = await _context.Users
+            .Include(u => u.Role)
+            .Include(u => u.Department)
+            .FirstOrDefaultAsync(u => u.UserId == userId && !u.IsDeleted && u.IsActive, ct);
+
+        if (user is null)
+            return ApiResponse<UserInfoDto>.Fail("Không tìm thấy thông tin tài khoản", "NOT_FOUND");
+
+        var email = string.IsNullOrWhiteSpace(request.Email) ? null : request.Email.Trim();
+        var phone = string.IsNullOrWhiteSpace(request.Phone) ? null : request.Phone.Trim();
+
+        if (email is not null &&
+            await _context.Users.AnyAsync(u => u.Email == email && u.UserId != userId && !u.IsDeleted, ct))
+        {
+            return ApiResponse<UserInfoDto>.Fail("Email này đã được sử dụng", "DUPLICATE_EMAIL");
+        }
+
+        user.FullName = request.FullName.Trim();
+        user.Email = email;
+        user.Phone = phone;
+        user.UpdatedAt = DateTime.UtcNow;
+
+        await _context.SaveChangesAsync(ct);
+
+        var dto = await BuildUserInfoAsync(user, ct);
+        return ApiResponse<UserInfoDto>.Ok(dto, "Đã cập nhật thông tin cá nhân");
+    }
+
+    public async Task<ApiResponse<object>> ChangePasswordAsync(
+        int userId,
+        ChangePasswordRequest request,
+        Guid? currentSessionId = null,
+        CancellationToken ct = default)
+    {
+        var user = await _context.Users
+            .FirstOrDefaultAsync(u => u.UserId == userId && !u.IsDeleted && u.IsActive, ct);
+
+        if (user is null)
+            return ApiResponse<object>.Fail("Không tìm thấy thông tin tài khoản", "NOT_FOUND");
+
+        if (!BCrypt.Net.BCrypt.Verify(request.CurrentPassword, user.PasswordHash))
+            return ApiResponse<object>.Fail("Mật khẩu hiện tại không đúng", "INVALID_PASSWORD");
+
+        if (request.NewPassword == request.CurrentPassword)
+            return ApiResponse<object>.Fail("Mật khẩu mới không được trùng mật khẩu hiện tại", "SAME_PASSWORD");
+
+        var now = DateTime.UtcNow;
+        user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(request.NewPassword);
+        user.UpdatedAt = now;
+
+        // Thu hồi các phiên đăng nhập khác (giữ nguyên phiên hiện tại)
+        var otherSessions = await _context.UserSessions
+            .Where(s => s.UserId == userId && s.RevokedAt == null &&
+                        (!currentSessionId.HasValue || s.SessionId != currentSessionId.Value))
+            .ToListAsync(ct);
+
+        foreach (var s in otherSessions)
+        {
+            s.RevokedAt = now;
+            s.RevokedReason = "password_changed";
+        }
+
+        await _context.SaveChangesAsync(ct);
+
+        try
+        {
+            var db = _redis.GetDatabase();
+            foreach (var s in otherSessions)
+                await db.KeyDeleteAsync($"auth:session:{s.SessionId}");
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Không xoá được session Redis của phiên khác khi đổi mật khẩu");
+        }
+
+        return ApiResponse<object>.Ok(null, "Đổi mật khẩu thành công");
+    }
+
     private async Task<LoginResponse> IssueAuthResponseAsync(
         User user,
         UserSession session,
@@ -208,7 +307,7 @@ public class AuthService : IAuthService
             _logger.LogWarning(ex, redisWarnMessage);
         }
 
-        var permissions = await GetPermissionsForRoleAsync(user.RoleId, ct);
+        var userInfo = await BuildUserInfoAsync(user, ct);
 
         return new LoginResponse
         {
@@ -216,21 +315,28 @@ public class AuthService : IAuthService
             AccessToken = tokenResult.Token,
             ExpiresAt = tokenResult.ExpiresAt,
             RefreshToken = rawRefreshToken,
-            User = new UserInfoDto
-            {
-                UserId = user.UserId,
-                EmployeeCode = user.EmployeeCode,
-                Username = user.Username,
-                FullName = user.FullName,
-                Email = user.Email,
-                Phone = user.Phone,
-                Position = user.Position,
-                RoleCode = user.Role.RoleCode,
-                RoleName = user.Role.RoleName,
-                DepartmentId = user.DepartmentId,
-                DepartmentName = user.Department?.DepartmentName,
-                Permissions = permissions
-            }
+            User = userInfo
+        };
+    }
+
+    private async Task<UserInfoDto> BuildUserInfoAsync(User user, CancellationToken ct)
+    {
+        var permissions = await GetPermissionsForRoleAsync(user.RoleId, ct);
+
+        return new UserInfoDto
+        {
+            UserId = user.UserId,
+            EmployeeCode = user.EmployeeCode,
+            Username = user.Username,
+            FullName = user.FullName,
+            Email = user.Email,
+            Phone = user.Phone,
+            Position = user.Position,
+            RoleCode = user.Role.RoleCode,
+            RoleName = user.Role.RoleName,
+            DepartmentId = user.DepartmentId,
+            DepartmentName = user.Department?.DepartmentName,
+            Permissions = permissions
         };
     }
 

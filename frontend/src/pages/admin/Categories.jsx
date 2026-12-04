@@ -1,8 +1,15 @@
-import { useMemo, useState } from 'react';
-import { FolderKanban, Pencil, Plus, Trash2 } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { FolderKanban, Loader2, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
 import { useData } from '../../hooks/useData';
 import { useToast } from '../../hooks/useToast';
+import {
+  createCategoryApi,
+  deleteCategoryApi,
+  getCategoriesApi,
+  getCategoryByIdApi,
+  updateCategoryApi,
+} from '../../services/categoryService';
 import { PageHeader } from '../../components/common/PageHeader';
 import { DataTable } from '../../components/tables/DataTable';
 import { Badge } from '../../components/common/Badge';
@@ -21,17 +28,42 @@ const EMPTY_FORM = {
 };
 
 export default function AdminCategories() {
-  const { currentUser } = useAuth();
+  const { currentUser, isApiSession } = useAuth();
   const { categories, assets, createCategory, updateCategory, deleteCategory } = useData();
   const { toast } = useToast();
 
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
+  const [apiCategories, setApiCategories] = useState([]);
+  const [loadingList, setLoadingList] = useState(false);
+
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState(EMPTY_FORM);
   const [errors, setErrors] = useState({});
+  const [submitting, setSubmitting] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState(null);
+
+  const loadApiCategories = useCallback(async () => {
+    if (!isApiSession) return;
+    setLoadingList(true);
+    try {
+      const list = await getCategoriesApi({ search, status: statusFilter });
+      setApiCategories(list);
+    } catch (err) {
+      toast.error(err?.message || 'Không thể tải danh sách danh mục từ API.');
+    } finally {
+      setLoadingList(false);
+    }
+  }, [isApiSession, search, statusFilter, toast]);
+
+  useEffect(() => {
+    if (!isApiSession) return undefined;
+    const timer = setTimeout(() => {
+      loadApiCategories();
+    }, 200);
+    return () => clearTimeout(timer);
+  }, [isApiSession, loadApiCategories]);
 
   const assetCountByCat = useMemo(() => {
     const map = {};
@@ -41,18 +73,21 @@ export default function AdminCategories() {
     return map;
   }, [assets]);
 
-  const filtered = useMemo(() => {
+  const mockFiltered = useMemo(() => {
     const kw = search.trim().toLowerCase();
     return categories.filter((c) => {
       const matchSearch =
         !kw ||
         c.code.toLowerCase().includes(kw) ||
         c.name.toLowerCase().includes(kw) ||
-        c.description.toLowerCase().includes(kw);
+        c.prefix.toLowerCase().includes(kw) ||
+        (c.description || '').toLowerCase().includes(kw);
       const matchStatus = statusFilter === 'ALL' || c.status === statusFilter;
       return matchSearch && matchStatus;
     });
   }, [categories, search, statusFilter]);
+
+  const tableData = isApiSession ? apiCategories : mockFiltered;
 
   const openCreate = () => {
     setEditing(null);
@@ -61,21 +96,33 @@ export default function AdminCategories() {
     setModalOpen(true);
   };
 
-  const openEdit = (cat) => {
-    setEditing(cat);
-    setForm({
-      code: cat.code,
-      name: cat.name,
-      prefix: cat.prefix || '',
-      depreciationYears: cat.depreciationYears || 5,
-      description: cat.description || '',
-      status: cat.status || 'ACTIVE',
+  const openEdit = async (cat) => {
+    const fillFromCat = (c) => ({
+      code: c.code,
+      name: c.name,
+      prefix: c.prefix || '',
+      depreciationYears: c.depreciationYears || 5,
+      description: c.description || '',
+      status: c.status || 'ACTIVE',
     });
+
+    setEditing(cat);
+    setForm(fillFromCat(cat));
     setErrors({});
     setModalOpen(true);
+
+    if (isApiSession) {
+      try {
+        const fresh = await getCategoryByIdApi(cat.id);
+        setEditing(fresh);
+        setForm(fillFromCat(fresh));
+      } catch {
+        // Giữ dữ liệu hiện có trên bảng nếu lỗi mạng tạm thời
+      }
+    }
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     const next = {};
     if (!form.code.trim()) next.code = 'Vui lòng nhập mã danh mục.';
@@ -93,6 +140,26 @@ export default function AdminCategories() {
       depreciationYears: Number(form.depreciationYears) || 5,
     };
 
+    if (isApiSession) {
+      setSubmitting(true);
+      try {
+        if (editing) {
+          const res = await updateCategoryApi(editing.id, payload);
+          toast.success(res.message || `Đã cập nhật danh mục ${payload.name}.`);
+        } else {
+          const res = await createCategoryApi(payload);
+          toast.success(res.message || `Đã thêm danh mục ${payload.name}.`);
+        }
+        setModalOpen(false);
+        await loadApiCategories();
+      } catch (err) {
+        toast.error(err?.message || 'Thao tác danh mục thất bại.');
+      } finally {
+        setSubmitting(false);
+      }
+      return;
+    }
+
     if (editing) {
       updateCategory(editing.id, payload, currentUser);
       toast.success(`Đã cập nhật danh mục ${payload.name}.`);
@@ -102,6 +169,30 @@ export default function AdminCategories() {
     }
     setModalOpen(false);
   };
+
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return;
+
+    if (isApiSession) {
+      try {
+        const msg = await deleteCategoryApi(deleteTarget.id);
+        toast.success(msg || `Đã xóa danh mục ${deleteTarget.name}.`);
+        await loadApiCategories();
+      } catch (err) {
+        toast.error(err?.message || 'Không thể xóa danh mục.');
+      }
+      return;
+    }
+
+    if (assetCountByCat[deleteTarget.id] > 0) {
+      toast.warning('Không thể xóa danh mục đang có tài sản gắn với nó.');
+      return;
+    }
+    deleteCategory(deleteTarget.id, currentUser);
+    toast.success(`Đã xóa danh mục ${deleteTarget.name}.`);
+  };
+
+  const getCount = (r) => (isApiSession ? r.assetCount ?? 0 : assetCountByCat[r.id] || 0);
 
   const columns = [
     {
@@ -121,7 +212,7 @@ export default function AdminCategories() {
           </div>
           <div>
             <div className="font-semibold text-slate-900">{r.name}</div>
-            <div className="text-xs text-slate-500 line-clamp-1">{r.description}</div>
+            <div className="text-xs text-slate-500 line-clamp-1">{r.description || '—'}</div>
           </div>
         </div>
       ),
@@ -136,10 +227,10 @@ export default function AdminCategories() {
       label: 'Số lượng tài sản',
       align: 'center',
       sortable: true,
-      sortValue: (r) => assetCountByCat[r.id] || 0,
+      sortValue: (r) => getCount(r),
       render: (r) => (
         <span className="inline-flex items-center justify-center min-w-[36px] px-2.5 py-1 rounded-lg bg-slate-100 text-slate-900 text-xs font-bold">
-          {assetCountByCat[r.id] || 0}
+          {getCount(r)}
         </span>
       ),
     },
@@ -189,22 +280,40 @@ export default function AdminCategories() {
     <div className="space-y-6">
       <PageHeader
         title="Quản lý Danh mục Tài sản"
-        description="Thiết lập nhóm thiết bị an ninh chuẩn hóa và theo dõi số lượng tài sản thực tế theo từng danh mục."
+        description={
+          isApiSession
+            ? 'Đang kết nối trực tiếp Backend API (/api/categories) với SQL Server.'
+            : 'Thiết lập nhóm thiết bị an ninh chuẩn hóa và theo dõi số lượng tài sản thực tế theo từng danh mục.'
+        }
         actions={
-          <button
-            type="button"
-            onClick={openCreate}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-sm font-medium cursor-pointer"
-          >
-            <Plus className="w-4 h-4" />
-            Thêm danh mục
-          </button>
+          <>
+            {isApiSession && (
+              <button
+                type="button"
+                onClick={loadApiCategories}
+                disabled={loadingList}
+                className="inline-flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-sm font-medium cursor-pointer"
+              >
+                <RefreshCw className={`w-4 h-4 ${loadingList ? 'animate-spin' : ''}`} />
+                Tải lại
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={openCreate}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-sm font-medium cursor-pointer"
+            >
+              <Plus className="w-4 h-4" />
+              Thêm danh mục
+            </button>
+          </>
         }
       />
 
       <DataTable
         columns={columns}
-        data={filtered}
+        data={tableData}
+        loading={isApiSession && loadingList}
         searchValue={search}
         onSearchChange={setSearch}
         searchPlaceholder="Tìm theo mã, tên danh mục..."
@@ -237,8 +346,10 @@ export default function AdminCategories() {
             <button
               type="submit"
               form="cat-form"
-              className="px-4 py-2 text-sm font-medium text-white bg-blue-700 hover:bg-blue-800 rounded-lg cursor-pointer"
+              disabled={submitting}
+              className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-blue-700 hover:bg-blue-800 disabled:opacity-60 rounded-lg cursor-pointer"
             >
+              {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
               {editing ? 'Lưu thay đổi' : 'Thêm danh mục'}
             </button>
           </>
@@ -274,7 +385,7 @@ export default function AdminCategories() {
             <input
               type="number"
               min="1"
-              max="20"
+              max="50"
               value={form.depreciationYears}
               onChange={(e) => setForm({ ...form, depreciationYears: e.target.value })}
               className={inputClassName()}
@@ -304,16 +415,7 @@ export default function AdminCategories() {
       <ConfirmDialog
         isOpen={Boolean(deleteTarget)}
         onClose={() => setDeleteTarget(null)}
-        onConfirm={() => {
-          if (deleteTarget) {
-            if (assetCountByCat[deleteTarget.id] > 0) {
-              toast.warning('Không thể xóa danh mục đang có tài sản gắn với nó.');
-              return;
-            }
-            deleteCategory(deleteTarget.id, currentUser);
-            toast.success(`Đã xóa danh mục ${deleteTarget.name}.`);
-          }
-        }}
+        onConfirm={handleConfirmDelete}
         title="Xóa danh mục tài sản"
         message={`Bạn có chắc muốn xóa danh mục "${deleteTarget?.name}"?`}
       />

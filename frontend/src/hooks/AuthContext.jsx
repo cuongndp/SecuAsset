@@ -2,12 +2,15 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AuthContext } from './contexts';
 import { mockServices } from '../services/mockServices';
 import {
+  changePasswordApi,
   getAccessToken,
+  getMeApi,
   loginApi,
   logoutApi,
   normalizeRoleCode,
   refreshApi,
   setAccessToken,
+  updateProfileApi,
 } from '../services/authService';
 import { useData } from './useData';
 import { getNowTimestamp } from '../utils/formatters';
@@ -21,7 +24,7 @@ function mapApiUser(apiUser) {
     employeeCode: apiUser.employeeCode || `NV-${String(apiUser.userId).padStart(3, '0')}`,
     username: apiUser.username,
     fullName: apiUser.fullName || apiUser.username,
-    email: apiUser.email || `${apiUser.username}@secuam.com`,
+    email: apiUser.email || '',
     phone: apiUser.phone || '',
     role: normalizedRole,
     roleCode: apiUser.roleCode,
@@ -206,6 +209,38 @@ export function AuthProvider({ children }) {
     }
   }, [session?.mode, applyApiAuthSuccess, clearRefreshTimer]);
 
+  const syncCurrentApiUser = useCallback((rawUser) => {
+    const mapped = mapApiUser(rawUser);
+    if (!mapped) return null;
+    setApiUser(mapped);
+    setSession((prev) => {
+      if (!prev || prev.mode !== 'api') return prev;
+      const next = { ...prev, user: mapped, role: mapped.role };
+      mockServices.saveSession(next);
+      return next;
+    });
+    return mapped;
+  }, []);
+
+  const refreshProfileViaApi = useCallback(async () => {
+    if (session?.mode !== 'api') return null;
+    const rawUser = await getMeApi();
+    return syncCurrentApiUser(rawUser);
+  }, [session?.mode, syncCurrentApiUser]);
+
+  const updateProfileViaApi = useCallback(
+    async (payload) => {
+      const res = await updateProfileApi(payload);
+      const mapped = syncCurrentApiUser(res.user);
+      return { user: mapped, message: res.message };
+    },
+    [syncCurrentApiUser]
+  );
+
+  const changePasswordViaApi = useCallback(async (payload) => {
+    return changePasswordApi(payload);
+  }, []);
+
   const logout = useCallback(async () => {
     clearRefreshTimer();
     const wasApi = session?.mode === 'api';
@@ -236,6 +271,9 @@ export function AuthProvider({ children }) {
         loginWithMock,
         login: loginWithMock,
         refreshSession,
+        refreshProfileViaApi,
+        updateProfileViaApi,
+        changePasswordViaApi,
         logout,
       }}
     >

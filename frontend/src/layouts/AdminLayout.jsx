@@ -26,7 +26,10 @@ export default function AdminLayout() {
       roleTitle="Cổng Quản trị (Admin)"
       roleSubtitle="Quản trị tài khoản, phòng ban & danh mục hệ thống"
       homePath="/admin/dashboard"
-      profilePath="/admin/settings"
+      profilePath="/admin/profile"
+      extraRouteTitles={{
+        '/admin/profile': 'Thông tin cá nhân',
+      }}
     />
   );
 }

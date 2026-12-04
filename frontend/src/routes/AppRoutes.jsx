@@ -61,6 +61,7 @@ export function AppRoutes() {
           <Route path="locations" element={<AdminLocations />} />
           <Route path="activity-logs" element={<AdminActivityLogs />} />
           <Route path="settings" element={<AdminSettings />} />
+          <Route path="profile" element={<EmployeeProfile />} />
         </Route>
       </Route>
 
@@ -79,6 +80,7 @@ export function AppRoutes() {
           <Route path="repair-requests" element={<ManagerRepairRequests />} />
           <Route path="inventory" element={<ManagerInventory />} />
           <Route path="reports" element={<ManagerReports />} />
+          <Route path="profile" element={<EmployeeProfile />} />
         </Route>
       </Route>
 

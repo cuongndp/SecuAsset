@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { KeyRound, LogOut, Save, UserCircle } from 'lucide-react';
+import { KeyRound, Loader2, LogOut, Save, UserCircle } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
 import { useData } from '../../hooks/useData';
 import { useToast } from '../../hooks/useToast';
@@ -11,16 +11,45 @@ import { inputClassName } from '../../components/forms/formStyles';
 import { ROLE_META } from '../../utils/formatters';
 
 export default function EmployeeProfile() {
-  const { currentUser, logout } = useAuth();
+  const {
+    currentUser,
+    isApiSession,
+    refreshProfileViaApi,
+    updateProfileViaApi,
+    changePasswordViaApi,
+    logout,
+  } = useAuth();
   const { departments, updateUser } = useData();
   const { toast } = useToast();
   const navigate = useNavigate();
 
   const [fullName, setFullName] = useState(currentUser?.fullName || '');
+  const [email, setEmail] = useState(currentUser?.email || '');
   const [phone, setPhone] = useState(currentUser?.phone || '');
+  const [savingProfile, setSavingProfile] = useState(false);
+
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [savingPassword, setSavingPassword] = useState(false);
+
+  useEffect(() => {
+    if (!isApiSession) return undefined;
+    let active = true;
+    refreshProfileViaApi()
+      .then((fresh) => {
+        if (!active || !fresh) return;
+        setFullName(fresh.fullName || '');
+        setEmail(fresh.email || '');
+        setPhone(fresh.phone || '');
+      })
+      .catch(() => {
+        // Giữ thông tin từ phiên hiện tại nếu lỗi mạng tạm thời
+      });
+    return () => {
+      active = false;
+    };
+  }, [isApiSession, refreshProfileViaApi]);
 
   const departmentName = useMemo(
     () =>
@@ -30,32 +59,86 @@ export default function EmployeeProfile() {
     [departments, currentUser]
   );
 
-  const handleSaveProfile = (e) => {
+  const handleSaveProfile = async (e) => {
     e.preventDefault();
     if (!fullName.trim()) {
       toast.error('Họ và tên không được để trống.');
       return;
     }
+    if (email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      toast.error('Email không hợp lệ.');
+      return;
+    }
+
+    if (isApiSession) {
+      setSavingProfile(true);
+      try {
+        const res = await updateProfileViaApi({
+          fullName: fullName.trim(),
+          email: email.trim(),
+          phone: phone.trim(),
+        });
+        if (res.user) {
+          setFullName(res.user.fullName || '');
+          setEmail(res.user.email || '');
+          setPhone(res.user.phone || '');
+        }
+        toast.success(res.message || 'Đã cập nhật thông tin cá nhân.');
+      } catch (err) {
+        toast.error(err?.message || 'Không thể cập nhật thông tin cá nhân.');
+      } finally {
+        setSavingProfile(false);
+      }
+      return;
+    }
+
     updateUser(
       currentUser.id,
-      { fullName: fullName.trim(), phone: phone.trim() },
+      { fullName: fullName.trim(), email: email.trim(), phone: phone.trim() },
       currentUser
     );
     toast.success('Đã cập nhật thông tin cá nhân thành công.');
   };
 
-  const handleChangePassword = (e) => {
+  const handleChangePassword = async (e) => {
     e.preventDefault();
-    if (currentPassword !== currentUser?.password) {
-      toast.error('Mật khẩu hiện tại không đúng.');
+    const minLen = isApiSession ? 8 : 6;
+
+    if (!currentPassword) {
+      toast.error('Vui lòng nhập mật khẩu hiện tại.');
       return;
     }
-    if (newPassword.length < 6) {
-      toast.error('Mật khẩu mới phải có ít nhất 6 ký tự.');
+    if (newPassword.length < minLen) {
+      toast.error(`Mật khẩu mới phải có ít nhất ${minLen} ký tự.`);
       return;
     }
     if (newPassword !== confirmPassword) {
       toast.error('Xác nhận mật khẩu mới không khớp.');
+      return;
+    }
+
+    if (isApiSession) {
+      setSavingPassword(true);
+      try {
+        const msg = await changePasswordViaApi({
+          currentPassword,
+          newPassword,
+          confirmPassword,
+        });
+        setCurrentPassword('');
+        setNewPassword('');
+        setConfirmPassword('');
+        toast.success(msg || 'Đổi mật khẩu thành công.');
+      } catch (err) {
+        toast.error(err?.message || 'Đổi mật khẩu thất bại.');
+      } finally {
+        setSavingPassword(false);
+      }
+      return;
+    }
+
+    if (currentPassword !== currentUser?.password) {
+      toast.error('Mật khẩu hiện tại không đúng.');
       return;
     }
     updateUser(currentUser.id, { password: newPassword }, currentUser);
@@ -65,8 +148,8 @@ export default function EmployeeProfile() {
     toast.success('Đã đổi mật khẩu thành công (lưu trên phiên thử nghiệm LocalStorage).');
   };
 
-  const handleLogout = () => {
-    logout();
+  const handleLogout = async () => {
+    await logout();
     toast.info('Đã đăng xuất khỏi hệ thống.');
     navigate('/login');
   };
@@ -77,7 +160,11 @@ export default function EmployeeProfile() {
     <div className="space-y-6 max-w-4xl">
       <PageHeader
         title="Thông tin Cá nhân"
-        description="Xem thông tin tài khoản, cập nhật liên hệ cá nhân, đổi mật khẩu hoặc đăng xuất."
+        description={
+          isApiSession
+            ? 'Thông tin hồ sơ và đổi mật khẩu đang kết nối trực tiếp với Backend API (/api/auth).'
+            : 'Xem thông tin tài khoản, cập nhật liên hệ cá nhân, đổi mật khẩu hoặc đăng xuất.'
+        }
         actions={
           <button
             type="button"
@@ -101,21 +188,23 @@ export default function EmployeeProfile() {
               <UserCircle className="w-5 h-5 text-blue-700" />
               <h3 className="text-base font-bold text-slate-900">Hồ sơ tài khoản</h3>
             </div>
-            <Badge tone={roleMeta.tone}>{roleMeta.label}</Badge>
+            <Badge tone={roleMeta.tone}>{currentUser?.roleName || roleMeta.label}</Badge>
           </div>
 
           <div className="grid grid-cols-2 gap-3 p-3 rounded-xl bg-slate-50 border border-slate-100 text-xs">
             <div>
               <span className="text-slate-500">Mã nhân viên:</span>
-              <div className="font-mono font-bold text-slate-900 mt-0.5">{currentUser?.employeeCode}</div>
+              <div className="font-mono font-bold text-slate-900 mt-0.5">{currentUser?.employeeCode || '—'}</div>
             </div>
             <div>
               <span className="text-slate-500">Phòng ban:</span>
               <div className="font-semibold text-slate-900 mt-0.5">{departmentName}</div>
             </div>
             <div className="col-span-2">
-              <span className="text-slate-500">Email đăng nhập:</span>
-              <div className="font-semibold text-slate-900 mt-0.5">{currentUser?.email}</div>
+              <span className="text-slate-500">Tên đăng nhập:</span>
+              <div className="font-mono font-semibold text-slate-900 mt-0.5">
+                {currentUser?.username ? `@${currentUser.username}` : currentUser?.email || '—'}
+              </div>
             </div>
           </div>
 
@@ -124,6 +213,16 @@ export default function EmployeeProfile() {
               type="text"
               value={fullName}
               onChange={(e) => setFullName(e.target.value)}
+              className={inputClassName()}
+            />
+          </FormField>
+
+          <FormField label="Email liên hệ">
+            <input
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="name@secuam.com"
               className={inputClassName()}
             />
           </FormField>
@@ -148,9 +247,10 @@ export default function EmployeeProfile() {
 
           <button
             type="submit"
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-sm font-semibold cursor-pointer"
+            disabled={savingProfile}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-blue-700 hover:bg-blue-800 disabled:opacity-60 text-white text-sm font-semibold cursor-pointer"
           >
-            <Save className="w-4 h-4" />
+            {savingProfile ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
             Lưu thông tin cá nhân
           </button>
         </form>
@@ -170,7 +270,7 @@ export default function EmployeeProfile() {
               type="password"
               value={currentPassword}
               onChange={(e) => setCurrentPassword(e.target.value)}
-              placeholder="Mặc định: 123456"
+              placeholder={isApiSession ? 'Nhập mật khẩu hiện tại' : 'Mặc định: 123456'}
               className={inputClassName()}
             />
           </FormField>
@@ -180,7 +280,7 @@ export default function EmployeeProfile() {
               type="password"
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
-              placeholder="Tối thiểu 6 ký tự"
+              placeholder={isApiSession ? 'Tối thiểu 8 ký tự' : 'Tối thiểu 6 ký tự'}
               className={inputClassName()}
             />
           </FormField>
@@ -197,9 +297,10 @@ export default function EmployeeProfile() {
 
           <button
             type="submit"
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#0b1f3a] hover:bg-slate-800 text-white text-sm font-semibold cursor-pointer"
+            disabled={savingPassword}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#0b1f3a] hover:bg-slate-800 disabled:opacity-60 text-white text-sm font-semibold cursor-pointer"
           >
-            <KeyRound className="w-4 h-4" />
+            {savingPassword ? <Loader2 className="w-4 h-4 animate-spin" /> : <KeyRound className="w-4 h-4" />}
             Cập nhật mật khẩu
           </button>
         </form>

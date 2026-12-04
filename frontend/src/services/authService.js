@@ -151,3 +151,49 @@ export async function authorizedFetch(url, options = {}) {
 
   return response;
 }
+
+async function parseAuthApiJson(response, fallbackMsg) {
+  if (!response.ok) {
+    const msg = await parseErrorMessage(response, fallbackMsg);
+    throw new Error(msg);
+  }
+  const data = await response.json();
+  if (!data?.success) {
+    throw new Error(data?.message || fallbackMsg);
+  }
+  return data;
+}
+
+export async function getMeApi() {
+  const res = await authorizedFetch(`${API_BASE}/me`);
+  const json = await parseAuthApiJson(res, 'Không thể tải thông tin tài khoản.');
+  return json.data;
+}
+
+export async function updateProfileApi({ fullName, email, phone }) {
+  const res = await authorizedFetch(`${API_BASE}/profile`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      fullName: fullName.trim(),
+      email: email?.trim() || null,
+      phone: phone?.trim() || null,
+    }),
+  });
+  const json = await parseAuthApiJson(res, 'Không thể cập nhật thông tin cá nhân.');
+  return { user: json.data, message: json.message };
+}
+
+export async function changePasswordApi({ currentPassword, newPassword, confirmPassword }) {
+  const res = await authorizedFetch(`${API_BASE}/change-password`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      currentPassword,
+      newPassword,
+      confirmPassword,
+    }),
+  });
+  const json = await parseAuthApiJson(res, 'Không thể đổi mật khẩu.');
+  return json.message;
+}

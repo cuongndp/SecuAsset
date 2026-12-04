@@ -49,8 +49,10 @@ export default function ManagerLayout() {
       roleTitle="Quản lý Tài sản (Manager)"
       roleSubtitle="Vòng đời tài sản, bàn giao, bảo trì & kiểm kê"
       homePath="/manager/dashboard"
+      profilePath="/manager/profile"
       extraRouteTitles={{
         '/manager/assets/': 'Chi tiết tài sản',
+        '/manager/profile': 'Thông tin cá nhân',
       }}
     />
   );
