@@ -56,6 +56,11 @@ function mapUser(u) {
   };
 }
 
+function parseDepartmentId(value) {
+  const num = Number(value);
+  return Number.isInteger(num) && num > 0 ? num : null;
+}
+
 export async function getUsersApi({ search = '', role = 'ALL', status = 'ALL', departmentId } = {}) {
   const params = new URLSearchParams();
   if (search.trim()) params.set('search', search.trim());
@@ -69,4 +74,69 @@ export async function getUsersApi({ search = '', role = 'ALL', status = 'ALL', d
   const res = await authorizedFetch(qs ? `${API_BASE}?${qs}` : API_BASE);
   const json = await parseApiJson(res, 'Không thể tải danh sách tài khoản.');
   return (json.data || []).map(mapUser);
+}
+
+export async function getUserByIdApi(id) {
+  const res = await authorizedFetch(`${API_BASE}/${id}`);
+  const json = await parseApiJson(res, 'Không thể tải chi tiết tài khoản.');
+  return mapUser(json.data);
+}
+
+export async function createUserApi(payload) {
+  const res = await authorizedFetch(API_BASE, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      username: payload.username.trim(),
+      password: payload.password,
+      confirmPassword: payload.confirmPassword,
+      fullName: payload.fullName.trim(),
+      employeeCode: payload.employeeCode?.trim() || null,
+      role: payload.role,
+      departmentId: parseDepartmentId(payload.departmentId),
+      position: payload.position?.trim() || null,
+      email: payload.email?.trim() || null,
+      phone: payload.phone?.trim() || null,
+      status: payload.status || 'ACTIVE',
+    }),
+  });
+  const json = await parseApiJson(res, 'Không thể tạo tài khoản mới.');
+  return { item: mapUser(json.data), message: json.message };
+}
+
+export async function updateUserApi(id, payload) {
+  const res = await authorizedFetch(`${API_BASE}/${id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      fullName: payload.fullName.trim(),
+      employeeCode: payload.employeeCode?.trim() || null,
+      role: payload.role,
+      departmentId: parseDepartmentId(payload.departmentId),
+      position: payload.position?.trim() || null,
+      email: payload.email?.trim() || null,
+      phone: payload.phone?.trim() || null,
+      status: payload.status || 'ACTIVE',
+    }),
+  });
+  const json = await parseApiJson(res, 'Không thể cập nhật tài khoản.');
+  return { item: mapUser(json.data), message: json.message };
+}
+
+export async function updateUserStatusApi(id, status) {
+  const res = await authorizedFetch(`${API_BASE}/${id}/status`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ status }),
+  });
+  const json = await parseApiJson(res, 'Không thể cập nhật trạng thái tài khoản.');
+  return { item: mapUser(json.data), message: json.message };
+}
+
+export async function deleteUserApi(id) {
+  const res = await authorizedFetch(`${API_BASE}/${id}`, {
+    method: 'DELETE',
+  });
+  const json = await parseApiJson(res, 'Không thể xóa tài khoản.');
+  return json.message;
 }

@@ -1,5 +1,4 @@
 ﻿using System.Security.Claims;
-using backend.Authorization;
 using backend.Dtos.Auth;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -61,27 +60,11 @@ namespace backend.Controllers
         }
 
         [Authorize]
-        [HasPermission(Perms.Users, PermissionAction.Create)]
-        [HttpPost("register")]
-        public async Task<IActionResult> Register([FromBody] RegisterRequest request, CancellationToken ct)
-        {
-            // chỉ ADMIN được tạo tài khoản ADMIN
-            if (!User.IsInRole("ADMIN") && request.RoleCode == "ADMIN")
-                return Forbid();
-
-            var result = await _authService.Register(request, ct);
-
-            return result.Success ? Ok(result) : BadRequest(result);
-        }
-
-        [Authorize]
         [HttpPost("logout")]
         public async Task<IActionResult> Logout(CancellationToken ct)
         {
             var sidRaw = User.FindFirstValue("sid");
-            var userIdRaw = User.FindFirstValue(ClaimTypes.NameIdentifier);
-
-            if (!Guid.TryParse(sidRaw, out var sid) || !int.TryParse(userIdRaw, out var userId))
+            if (!Guid.TryParse(sidRaw, out var sid) || !TryGetCurrentUserId(out var userId))
                 return Unauthorized(new { success = false, message = "Token không hợp lệ" });
 
             await _authService.Logout(sid, userId, ct);
@@ -90,6 +73,49 @@ namespace backend.Controllers
 
             return NoContent();
         }
+
+        [Authorize]
+        [HttpGet("me")]
+        public async Task<IActionResult> Me(CancellationToken ct)
+        {
+            if (!TryGetCurrentUserId(out var userId))
+                return Unauthorized(new { success = false, message = "Token không hợp lệ" });
+
+            var res = await _authService.GetMeAsync(userId, ct);
+            return res.Success ? Ok(res) : NotFound(res);
+        }
+
+        [Authorize]
+        [HttpPut("profile")]
+        public async Task<IActionResult> UpdateProfile([FromBody] UpdateProfileRequest request, CancellationToken ct)
+        {
+            if (!TryGetCurrentUserId(out var userId))
+                return Unauthorized(new { success = false, message = "Token không hợp lệ" });
+
+            var res = await _authService.UpdateProfileAsync(userId, request, ct);
+            if (!res.Success)
+                return res.Code == "NOT_FOUND" ? NotFound(res) : BadRequest(res);
+
+            return Ok(res);
+        }
+
+        [Authorize]
+        [HttpPut("change-password")]
+        public async Task<IActionResult> ChangePassword([FromBody] ChangePasswordRequest request, CancellationToken ct)
+        {
+            if (!TryGetCurrentUserId(out var userId))
+                return Unauthorized(new { success = false, message = "Token không hợp lệ" });
+
+            Guid? currentSid = Guid.TryParse(User.FindFirstValue("sid"), out var parsedSid) ? parsedSid : null;
+            var res = await _authService.ChangePasswordAsync(userId, request, currentSid, ct);
+            if (!res.Success)
+                return res.Code == "NOT_FOUND" ? NotFound(res) : BadRequest(res);
+
+            return Ok(res);
+        }
+
+        private bool TryGetCurrentUserId(out int userId) =>
+            int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out userId);
 
         private void SetRefreshCookie(string token)
         {

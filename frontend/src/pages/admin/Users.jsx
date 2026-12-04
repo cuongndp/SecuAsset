@@ -4,7 +4,14 @@ import { useAuth } from '../../hooks/useAuth';
 import { useData } from '../../hooks/useData';
 import { useToast } from '../../hooks/useToast';
 import { getDepartmentsApi } from '../../services/departmentService';
-import { getUsersApi } from '../../services/userService';
+import {
+  createUserApi,
+  deleteUserApi,
+  getUserByIdApi,
+  getUsersApi,
+  updateUserApi,
+  updateUserStatusApi,
+} from '../../services/userService';
 import { PageHeader } from '../../components/common/PageHeader';
 import { DataTable } from '../../components/tables/DataTable';
 import { Badge } from '../../components/common/Badge';
@@ -29,7 +36,7 @@ const EMPTY_FORM = {
 };
 
 export default function AdminUsers() {
-  const { currentUser, isApiSession, registerUserViaApi } = useAuth();
+  const { currentUser, isApiSession } = useAuth();
   const { users, roles, departments, createUser, updateUser, toggleUserStatus, deleteUser } = useData();
   const { toast } = useToast();
 
@@ -123,27 +130,39 @@ export default function AdminUsers() {
     setModalOpen(true);
   };
 
-  const openEditModal = (user) => {
+  const openEditModal = async (user) => {
     setEditingUser(user);
-    setForm({
-      employeeCode: user.employeeCode || '',
-      username: user.username || user.email?.split('@')[0] || '',
-      fullName: user.fullName || '',
-      email: user.email || '',
-      password: user.password || '',
-      confirmPassword: user.password || '',
-      role: user.role || 'EMPLOYEE',
-      departmentId: user.departmentId
-        ? String(user.departmentId)
+    const fillFromUser = (u) => ({
+      employeeCode: u.employeeCode || '',
+      username: u.username || u.email?.split('@')[0] || '',
+      fullName: u.fullName || '',
+      email: u.email || '',
+      password: u.password || '',
+      confirmPassword: u.password || '',
+      role: u.role || 'EMPLOYEE',
+      departmentId: u.departmentId
+        ? String(u.departmentId)
         : effectiveDepartments[0]?.id
           ? String(effectiveDepartments[0].id)
           : '',
-      phone: user.phone || '',
-      position: user.position || '',
-      status: user.status || 'ACTIVE',
+      phone: u.phone || '',
+      position: u.position || '',
+      status: u.status || 'ACTIVE',
     });
+
+    setForm(fillFromUser(user));
     setErrors({});
     setModalOpen(true);
+
+    if (isApiSession) {
+      try {
+        const fresh = await getUserByIdApi(user.id);
+        setEditingUser(fresh);
+        setForm(fillFromUser(fresh));
+      } catch {
+        // Giữ dữ liệu hiện có trên bảng nếu lỗi mạng tạm thời
+      }
+    }
   };
 
   const validate = () => {
@@ -181,6 +200,21 @@ export default function AdminUsers() {
     if (!validate()) return;
 
     if (editingUser) {
+      if (isApiSession) {
+        setSubmitting(true);
+        try {
+          const res = await updateUserApi(editingUser.id, form);
+          toast.success(res.message || `Đã cập nhật tài khoản ${form.fullName}.`);
+          setModalOpen(false);
+          await loadApiUsers();
+        } catch (err) {
+          toast.error(err?.message || 'Cập nhật tài khoản thất bại.');
+        } finally {
+          setSubmitting(false);
+        }
+        return;
+      }
+
       updateUser(
         editingUser.id,
         {
@@ -202,28 +236,28 @@ export default function AdminUsers() {
 
     if (isApiSession) {
       setSubmitting(true);
-      const res = await registerUserViaApi({
-        roleCode: form.role,
-        username: form.username.trim(),
-        password: form.password,
-        confirmPassword: form.confirmPassword,
-        fullName: form.fullName.trim(),
-        employeeCode: form.employeeCode.trim(),
-        departmentId: form.departmentId,
-        position: form.position.trim(),
-        email: form.email.trim(),
-        phone: form.phone.trim(),
-      });
-      setSubmitting(false);
-
-      if (!res.ok) {
-        toast.error(res.message, 'Đăng ký tài khoản API thất bại');
-        return;
+      try {
+        const res = await createUserApi({
+          role: form.role,
+          username: form.username,
+          password: form.password,
+          confirmPassword: form.confirmPassword,
+          fullName: form.fullName,
+          employeeCode: form.employeeCode,
+          departmentId: form.departmentId,
+          position: form.position,
+          email: form.email,
+          phone: form.phone,
+          status: form.status,
+        });
+        toast.success(res.message || `Đã tạo tài khoản ${form.username} thành công.`);
+        setModalOpen(false);
+        await loadApiUsers();
+      } catch (err) {
+        toast.error(err?.message || 'Tạo tài khoản thất bại.');
+      } finally {
+        setSubmitting(false);
       }
-
-      toast.success(res.message || `Đã đăng ký tài khoản ${form.username} qua API.`);
-      setModalOpen(false);
-      await loadApiUsers();
       return;
     }
 
@@ -241,17 +275,54 @@ export default function AdminUsers() {
     setModalOpen(false);
   };
 
-  const handleToggleLock = (user) => {
-    if (user.id === currentUser?.id) {
+  const currentNumericUserId = currentUser?.userId ?? currentUser?.id;
+
+  const handleToggleLock = async (user) => {
+    if (user.id === currentNumericUserId) {
       toast.warning('Không thể tự khóa tài khoản đang đăng nhập.');
       return;
     }
+
+    if (isApiSession) {
+      const nextStatus = user.status === 'ACTIVE' ? 'LOCKED' : 'ACTIVE';
+      try {
+        const res = await updateUserStatusApi(user.id, nextStatus);
+        toast.success(
+          res.message ||
+            (nextStatus === 'LOCKED'
+              ? `Đã khóa tài khoản ${user.username}.`
+              : `Đã mở khóa tài khoản ${user.username}.`)
+        );
+        await loadApiUsers();
+      } catch (err) {
+        toast.error(err?.message || 'Không thể cập nhật trạng thái tài khoản.');
+      }
+      return;
+    }
+
     toggleUserStatus(user.id, currentUser);
     toast.success(
       user.status === 'ACTIVE'
         ? `Đã khóa tài khoản ${user.email}.`
         : `Đã mở khóa tài khoản ${user.email}.`
     );
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return;
+    if (isApiSession) {
+      try {
+        const msg = await deleteUserApi(deleteTarget.id);
+        toast.success(msg || `Đã xóa tài khoản ${deleteTarget.username}.`);
+        await loadApiUsers();
+      } catch (err) {
+        toast.error(err?.message || 'Không thể xóa tài khoản.');
+      }
+      return;
+    }
+
+    deleteUser(deleteTarget.id, currentUser);
+    toast.success(`Đã xóa tài khoản ${deleteTarget.email}.`);
   };
 
   const columns = [
@@ -342,7 +413,7 @@ export default function AdminUsers() {
           <button
             type="button"
             onClick={() => {
-              if (row.id === currentUser?.id) {
+              if (row.id === currentNumericUserId) {
                 toast.warning('Không thể xóa tài khoản đang đăng nhập.');
                 return;
               }
@@ -386,7 +457,7 @@ export default function AdminUsers() {
               className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-sm font-medium shadow-xs cursor-pointer"
             >
               <Plus className="w-4 h-4" />
-              {isApiSession ? 'Đăng ký tài khoản (API)' : 'Thêm tài khoản'}
+              Thêm tài khoản
             </button>
           </>
         }
@@ -429,16 +500,10 @@ export default function AdminUsers() {
       <Modal
         isOpen={modalOpen}
         onClose={() => setModalOpen(false)}
-        title={
-          editingUser
-            ? `Chỉnh sửa tài khoản ${editingUser.fullName}`
-            : isApiSession
-              ? 'Đăng ký tài khoản mới qua API (/api/auth/register)'
-              : 'Thêm tài khoản mới'
-        }
+        title={editingUser ? `Chỉnh sửa tài khoản ${editingUser.fullName}` : 'Thêm tài khoản mới'}
         subtitle={
           isApiSession && !editingUser
-            ? 'Gửi yêu cầu POST /api/auth/register kèm Access Token (yêu cầu quyền users.create).'
+            ? 'Tạo tài khoản mới trực tiếp qua API POST /api/users.'
             : 'Phân bổ vai trò và phòng ban cho nhân sự trong hệ thống.'
         }
         footer={
@@ -457,7 +522,7 @@ export default function AdminUsers() {
               className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-blue-700 hover:bg-blue-800 disabled:opacity-60 rounded-lg cursor-pointer"
             >
               {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
-              {editingUser ? 'Lưu thay đổi' : isApiSession ? 'Đăng ký qua API' : 'Tạo tài khoản'}
+              {editingUser ? 'Lưu thay đổi' : 'Tạo tài khoản'}
             </button>
           </>
         }
@@ -578,20 +643,26 @@ export default function AdminUsers() {
               className={inputClassName()}
             />
           </FormField>
+
+          <FormField label="Trạng thái">
+            <select
+              value={form.status}
+              onChange={(e) => setForm({ ...form, status: e.target.value })}
+              className={inputClassName()}
+            >
+              <option value="ACTIVE">Đang hoạt động</option>
+              <option value="LOCKED">Đã khóa</option>
+            </select>
+          </FormField>
         </form>
       </Modal>
 
       <ConfirmDialog
         isOpen={Boolean(deleteTarget)}
         onClose={() => setDeleteTarget(null)}
-        onConfirm={() => {
-          if (deleteTarget) {
-            deleteUser(deleteTarget.id, currentUser);
-            toast.success(`Đã xóa tài khoản ${deleteTarget.email}.`);
-          }
-        }}
+        onConfirm={handleConfirmDelete}
         title="Xác nhận xóa tài khoản"
-        message={`Bạn có chắc muốn xóa tài khoản "${deleteTarget?.fullName}" (${deleteTarget?.email}) khỏi hệ thống?`}
+        message={`Bạn có chắc muốn xóa tài khoản "${deleteTarget?.fullName}" (${deleteTarget?.email || deleteTarget?.username}) khỏi hệ thống?`}
       />
     </div>
   );

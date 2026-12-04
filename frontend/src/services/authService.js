@@ -152,47 +152,48 @@ export async function authorizedFetch(url, options = {}) {
   return response;
 }
 
-export async function registerApi(payload) {
-  const deptIdNum = Number(payload.departmentId);
-  const parsedDepartmentId =
-    Number.isInteger(deptIdNum) && deptIdNum > 0 ? deptIdNum : null;
-
-  let response;
-  try {
-    response = await authorizedFetch(`${API_BASE}/register`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        roleCode: payload.roleCode,
-        username: payload.username.trim(),
-        password: payload.password,
-        confirmPassword: payload.confirmPassword,
-        fullName: payload.fullName.trim(),
-        employeeCode: payload.employeeCode?.trim() || null,
-        departmentId: parsedDepartmentId,
-        position: payload.position?.trim() || null,
-        email: payload.email?.trim() || null,
-        phone: payload.phone?.trim() || null,
-      }),
-    });
-  } catch (err) {
-    throw new Error(err?.message || 'Không thể kết nối đến Backend API (/api/auth/register).', {
-      cause: err,
-    });
-  }
-
-  if (response.status === 403) {
-    throw new Error('Bạn không có quyền tạo tài khoản (cần quyền users.create hoặc vai trò ADMIN).');
-  }
-
+async function parseAuthApiJson(response, fallbackMsg) {
   if (!response.ok) {
-    const msg = await parseErrorMessage(response, 'Đăng ký tài khoản thất bại.');
+    const msg = await parseErrorMessage(response, fallbackMsg);
     throw new Error(msg);
   }
-
   const data = await response.json();
   if (!data?.success) {
-    throw new Error(data?.message || 'Đăng ký tài khoản thất bại.');
+    throw new Error(data?.message || fallbackMsg);
   }
   return data;
+}
+
+export async function getMeApi() {
+  const res = await authorizedFetch(`${API_BASE}/me`);
+  const json = await parseAuthApiJson(res, 'Không thể tải thông tin tài khoản.');
+  return json.data;
+}
+
+export async function updateProfileApi({ fullName, email, phone }) {
+  const res = await authorizedFetch(`${API_BASE}/profile`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      fullName: fullName.trim(),
+      email: email?.trim() || null,
+      phone: phone?.trim() || null,
+    }),
+  });
+  const json = await parseAuthApiJson(res, 'Không thể cập nhật thông tin cá nhân.');
+  return { user: json.data, message: json.message };
+}
+
+export async function changePasswordApi({ currentPassword, newPassword, confirmPassword }) {
+  const res = await authorizedFetch(`${API_BASE}/change-password`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      currentPassword,
+      newPassword,
+      confirmPassword,
+    }),
+  });
+  const json = await parseAuthApiJson(res, 'Không thể đổi mật khẩu.');
+  return json.message;
 }
