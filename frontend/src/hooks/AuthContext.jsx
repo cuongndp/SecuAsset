@@ -7,7 +7,6 @@ import {
   logoutApi,
   normalizeRoleCode,
   refreshApi,
-  registerApi,
   setAccessToken,
 } from '../services/authService';
 import { useData } from './useData';
@@ -207,15 +206,6 @@ export function AuthProvider({ children }) {
     }
   }, [session?.mode, applyApiAuthSuccess, clearRefreshTimer]);
 
-  const registerUserViaApi = useCallback(async (payload) => {
-    try {
-      const res = await registerApi(payload);
-      return { ok: true, message: res.message || 'Tạo thành công tài khoản' };
-    } catch (err) {
-      return { ok: false, message: err?.message || 'Không thể đăng ký tài khoản.' };
-    }
-  }, []);
-
   const logout = useCallback(async () => {
     clearRefreshTimer();
     const wasApi = session?.mode === 'api';
@@ -246,7 +236,6 @@ export function AuthProvider({ children }) {
         loginWithMock,
         login: loginWithMock,
         refreshSession,
-        registerUserViaApi,
         logout,
       }}
     >

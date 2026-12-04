@@ -1,5 +1,4 @@
 ﻿using System.Security.Claims;
-using backend.Authorization;
 using backend.Dtos.Auth;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -58,20 +57,6 @@ namespace backend.Controllers
 
             SetRefreshCookie(result.RefreshToken!);
             return Ok(result);
-        }
-
-        [Authorize]
-        [HasPermission(Perms.Users, PermissionAction.Create)]
-        [HttpPost("register")]
-        public async Task<IActionResult> Register([FromBody] RegisterRequest request, CancellationToken ct)
-        {
-            // chỉ ADMIN được tạo tài khoản ADMIN
-            if (!User.IsInRole("ADMIN") && request.RoleCode == "ADMIN")
-                return Forbid();
-
-            var result = await _authService.Register(request, ct);
-
-            return result.Success ? Ok(result) : BadRequest(result);
         }
 
         [Authorize]
