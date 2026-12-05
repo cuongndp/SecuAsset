@@ -1,8 +1,15 @@
-import { useMemo, useState } from 'react';
-import { MapPin, Pencil, Plus, Trash2 } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Loader2, MapPin, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
 import { useData } from '../../hooks/useData';
 import { useToast } from '../../hooks/useToast';
+import {
+  createLocationApi,
+  deleteLocationApi,
+  getLocationByIdApi,
+  getLocationsApi,
+  updateLocationApi,
+} from '../../services/locationService';
 import { PageHeader } from '../../components/common/PageHeader';
 import { DataTable } from '../../components/tables/DataTable';
 import { Badge } from '../../components/common/Badge';
@@ -26,17 +33,47 @@ const EMPTY_FORM = {
 };
 
 export default function AdminLocations() {
-  const { currentUser } = useAuth();
+  const { currentUser, isApiSession } = useAuth();
   const { locations, assets, createLocation, updateLocation, deleteLocation } = useData();
   const { toast } = useToast();
 
   const [search, setSearch] = useState('');
   const [areaFilter, setAreaFilter] = useState('ALL');
+  const [statusFilter, setStatusFilter] = useState('ALL');
+  const [apiLocations, setApiLocations] = useState([]);
+  const [loadingList, setLoadingList] = useState(false);
+
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState(EMPTY_FORM);
   const [errors, setErrors] = useState({});
+  const [submitting, setSubmitting] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState(null);
+
+  const loadApiLocations = useCallback(async () => {
+    if (!isApiSession) return;
+    setLoadingList(true);
+    try {
+      const list = await getLocationsApi({
+        search,
+        areaType: areaFilter,
+        status: statusFilter,
+      });
+      setApiLocations(list);
+    } catch (err) {
+      toast.error(err?.message || 'Không thể tải danh sách vị trí từ API.');
+    } finally {
+      setLoadingList(false);
+    }
+  }, [isApiSession, search, areaFilter, statusFilter, toast]);
+
+  useEffect(() => {
+    if (!isApiSession) return undefined;
+    const timer = setTimeout(() => {
+      loadApiLocations();
+    }, 200);
+    return () => clearTimeout(timer);
+  }, [isApiSession, loadApiLocations]);
 
   const assetCountByLoc = useMemo(() => {
     const map = {};
@@ -46,19 +83,22 @@ export default function AdminLocations() {
     return map;
   }, [assets]);
 
-  const filtered = useMemo(() => {
+  const mockFiltered = useMemo(() => {
     const kw = search.trim().toLowerCase();
     return locations.filter((l) => {
       const matchSearch =
         !kw ||
         l.code.toLowerCase().includes(kw) ||
         l.name.toLowerCase().includes(kw) ||
-        l.building.toLowerCase().includes(kw) ||
-        l.room.toLowerCase().includes(kw);
+        (l.building || '').toLowerCase().includes(kw) ||
+        (l.room || '').toLowerCase().includes(kw);
       const matchArea = areaFilter === 'ALL' || l.areaType === areaFilter;
-      return matchSearch && matchArea;
+      const matchStatus = statusFilter === 'ALL' || l.status === statusFilter;
+      return matchSearch && matchArea && matchStatus;
     });
-  }, [locations, search, areaFilter]);
+  }, [locations, search, areaFilter, statusFilter]);
+
+  const tableData = isApiSession ? apiLocations : mockFiltered;
 
   const openCreate = () => {
     setEditing(null);
@@ -67,24 +107,36 @@ export default function AdminLocations() {
     setModalOpen(true);
   };
 
-  const openEdit = (loc) => {
-    setEditing(loc);
-    setForm({
-      code: loc.code,
-      name: loc.name,
-      building: loc.building,
-      floor: loc.floor,
-      room: loc.room,
-      areaType: loc.areaType,
-      capacity: loc.capacity || 20,
-      description: loc.description || '',
-      status: loc.status || 'ACTIVE',
+  const openEdit = async (loc) => {
+    const fillFromLoc = (l) => ({
+      code: l.code,
+      name: l.name,
+      building: l.building || '',
+      floor: l.floor || '',
+      room: l.room || '',
+      areaType: l.areaType || 'Khu vực giám sát',
+      capacity: l.capacity || 20,
+      description: l.description || '',
+      status: l.status || 'ACTIVE',
     });
+
+    setEditing(loc);
+    setForm(fillFromLoc(loc));
     setErrors({});
     setModalOpen(true);
+
+    if (isApiSession) {
+      try {
+        const fresh = await getLocationByIdApi(loc.id);
+        setEditing(fresh);
+        setForm(fillFromLoc(fresh));
+      } catch {
+        // Giữ dữ liệu hiện có trên bảng nếu lỗi mạng tạm thời
+      }
+    }
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     const next = {};
     if (!form.code.trim()) next.code = 'Vui lòng nhập mã vị trí.';
@@ -101,6 +153,26 @@ export default function AdminLocations() {
       capacity: Number(form.capacity) || 20,
     };
 
+    if (isApiSession) {
+      setSubmitting(true);
+      try {
+        if (editing) {
+          const res = await updateLocationApi(editing.id, payload);
+          toast.success(res.message || `Đã cập nhật vị trí ${payload.name}.`);
+        } else {
+          const res = await createLocationApi(payload);
+          toast.success(res.message || `Đã thêm vị trí ${payload.name}.`);
+        }
+        setModalOpen(false);
+        await loadApiLocations();
+      } catch (err) {
+        toast.error(err?.message || 'Thao tác vị trí thất bại.');
+      } finally {
+        setSubmitting(false);
+      }
+      return;
+    }
+
     if (editing) {
       updateLocation(editing.id, payload, currentUser);
       toast.success(`Đã cập nhật vị trí ${payload.name}.`);
@@ -110,6 +182,30 @@ export default function AdminLocations() {
     }
     setModalOpen(false);
   };
+
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return;
+
+    if (isApiSession) {
+      try {
+        const msg = await deleteLocationApi(deleteTarget.id);
+        toast.success(msg || `Đã xóa vị trí ${deleteTarget.name}.`);
+        await loadApiLocations();
+      } catch (err) {
+        toast.error(err?.message || 'Không thể xóa vị trí.');
+      }
+      return;
+    }
+
+    if (assetCountByLoc[deleteTarget.id] > 0) {
+      toast.warning('Không thể xóa vị trí đang có thiết bị đặt tại đây.');
+      return;
+    }
+    deleteLocation(deleteTarget.id, currentUser);
+    toast.success(`Đã xóa vị trí ${deleteTarget.name}.`);
+  };
+
+  const getCount = (r) => (isApiSession ? r.assetCount ?? 0 : assetCountByLoc[r.id] || 0);
 
   const columns = [
     {
@@ -122,34 +218,35 @@ export default function AdminLocations() {
       key: 'name',
       label: 'Khu vực / Phòng đặt thiết bị',
       sortable: true,
-      render: (r) => (
-        <div className="flex items-start gap-2.5">
-          <div className="w-8 h-8 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center shrink-0 mt-0.5">
-            <MapPin className="w-4 h-4" />
-          </div>
-          <div>
-            <div className="font-semibold text-slate-900">{r.name}</div>
-            <div className="text-xs text-slate-500">
-              {r.building} • {r.floor} • {r.room}
+      render: (r) => {
+        const sub = [r.building, r.floor, r.room].filter(Boolean).join(' • ');
+        return (
+          <div className="flex items-start gap-2.5">
+            <div className="w-8 h-8 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center shrink-0 mt-0.5">
+              <MapPin className="w-4 h-4" />
+            </div>
+            <div>
+              <div className="font-semibold text-slate-900">{r.name}</div>
+              <div className="text-xs text-slate-500">{sub || '—'}</div>
             </div>
           </div>
-        </div>
-      ),
+        );
+      },
     },
     {
       key: 'areaType',
       label: 'Loại khu vực',
-      render: (r) => <Badge tone={r.areaType === 'Kho lưu trữ' ? 'emerald' : 'blue'}>{r.areaType}</Badge>,
+      render: (r) => <Badge tone={r.areaType === 'Kho lưu trữ' ? 'emerald' : 'blue'}>{r.areaType || '—'}</Badge>,
     },
     {
       key: 'assetsCount',
       label: 'Thiết bị đang đặt',
       align: 'center',
       sortable: true,
-      sortValue: (r) => assetCountByLoc[r.id] || 0,
+      sortValue: (r) => getCount(r),
       render: (r) => (
         <span className="text-xs font-bold text-slate-800">
-          {assetCountByLoc[r.id] || 0} / {r.capacity}
+          {getCount(r)} / {r.capacity}
         </span>
       ),
     },
@@ -193,38 +290,67 @@ export default function AdminLocations() {
     <div className="space-y-6">
       <PageHeader
         title="Quản lý Vị trí & Khu vực Lưu trữ"
-        description="Quản lý khu vực lưu trữ kho, tòa nhà, tầng và phòng lắp đặt thiết bị an ninh."
+        description={
+          isApiSession
+            ? 'Đang kết nối trực tiếp Backend API (/api/locations) với SQL Server.'
+            : 'Quản lý khu vực lưu trữ kho, tòa nhà, tầng và phòng lắp đặt thiết bị an ninh.'
+        }
         actions={
-          <button
-            type="button"
-            onClick={openCreate}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-sm font-medium cursor-pointer"
-          >
-            <Plus className="w-4 h-4" />
-            Thêm vị trí
-          </button>
+          <>
+            {isApiSession && (
+              <button
+                type="button"
+                onClick={loadApiLocations}
+                disabled={loadingList}
+                className="inline-flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-sm font-medium cursor-pointer"
+              >
+                <RefreshCw className={`w-4 h-4 ${loadingList ? 'animate-spin' : ''}`} />
+                Tải lại
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={openCreate}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-sm font-medium cursor-pointer"
+            >
+              <Plus className="w-4 h-4" />
+              Thêm vị trí
+            </button>
+          </>
         }
       />
 
       <DataTable
         columns={columns}
-        data={filtered}
+        data={tableData}
+        loading={isApiSession && loadingList}
         searchValue={search}
         onSearchChange={setSearch}
         searchPlaceholder="Tìm theo mã, tên vị trí, tòa nhà, phòng..."
         filters={
-          <select
-            value={areaFilter}
-            onChange={(e) => setAreaFilter(e.target.value)}
-            className="px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg outline-none"
-          >
-            <option value="ALL">Tất cả loại khu vực</option>
-            {AREA_TYPES.map((type) => (
-              <option key={type} value={type}>
-                {type}
-              </option>
-            ))}
-          </select>
+          <>
+            <select
+              value={areaFilter}
+              onChange={(e) => setAreaFilter(e.target.value)}
+              className="px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg outline-none"
+            >
+              <option value="ALL">Tất cả loại khu vực</option>
+              {AREA_TYPES.map((type) => (
+                <option key={type} value={type}>
+                  {type}
+                </option>
+              ))}
+            </select>
+            <select
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              className="px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg outline-none"
+            >
+              <option value="ALL">Tất cả trạng thái</option>
+              <option value="ACTIVE">Hoạt động</option>
+              <option value="INACTIVE">Tạm ngưng</option>
+            </select>
+          </>
         }
       />
 
@@ -244,8 +370,10 @@ export default function AdminLocations() {
             <button
               type="submit"
               form="loc-form"
-              className="px-4 py-2 text-sm font-medium text-white bg-blue-700 hover:bg-blue-800 rounded-lg cursor-pointer"
+              disabled={submitting}
+              className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-blue-700 hover:bg-blue-800 disabled:opacity-60 rounded-lg cursor-pointer"
             >
+              {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
               {editing ? 'Lưu thay đổi' : 'Thêm vị trí'}
             </button>
           </>
@@ -309,6 +437,7 @@ export default function AdminLocations() {
             <input
               type="number"
               min="1"
+              max="10000"
               value={form.capacity}
               onChange={(e) => setForm({ ...form, capacity: e.target.value })}
               className={inputClassName()}
@@ -338,16 +467,7 @@ export default function AdminLocations() {
       <ConfirmDialog
         isOpen={Boolean(deleteTarget)}
         onClose={() => setDeleteTarget(null)}
-        onConfirm={() => {
-          if (deleteTarget) {
-            if (assetCountByLoc[deleteTarget.id] > 0) {
-              toast.warning('Không thể xóa vị trí đang có thiết bị đặt tại đây.');
-              return;
-            }
-            deleteLocation(deleteTarget.id, currentUser);
-            toast.success(`Đã xóa vị trí ${deleteTarget.name}.`);
-          }
-        }}
+        onConfirm={handleConfirmDelete}
         title="Xóa vị trí lưu trữ"
         message={`Bạn có chắc muốn xóa vị trí "${deleteTarget?.name}"?`}
       />
