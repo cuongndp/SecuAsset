@@ -2,6 +2,7 @@
 using backend.Services.Categories;
 using backend.Services.Departments;
 using backend.Services.Locations;
+using backend.Services.Settings;
 using backend.Services.Users;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
@@ -76,6 +77,7 @@ builder.Services.AddScoped<IDepartmentService, DepartmentService>();
 builder.Services.AddScoped<IUserService, UserService>();
 builder.Services.AddScoped<ICategoryService, CategoryService>();
 builder.Services.AddScoped<ILocationService, LocationService>();
+builder.Services.AddScoped<ISettingService, SettingService>();
 
 builder.Services.AddCors(o => o.AddPolicy("web", p => p
     .WithOrigins("http://localhost:8080")
