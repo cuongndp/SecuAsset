@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Bar,
@@ -12,11 +12,15 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { Activity, ArrowRight, Building2, Lock, UserCheck, Users } from 'lucide-react';
+import { Activity, ArrowRight, Building2, Lock, RefreshCw, UserCheck, Users } from 'lucide-react';
+import { useAuth } from '../../hooks/useAuth';
 import { useData } from '../../hooks/useData';
+import { useToast } from '../../hooks/useToast';
+import { getAdminDashboardApi } from '../../services/dashboardService';
 import { PageHeader } from '../../components/common/PageHeader';
 import { StatCard } from '../../components/dashboard/StatCard';
 import { Badge } from '../../components/common/Badge';
+import { LoadingState } from '../../components/common/LoadingState';
 import { ROLE_META } from '../../utils/formatters';
 
 const ROLE_COLORS = {
@@ -26,27 +30,94 @@ const ROLE_COLORS = {
 };
 
 export default function AdminDashboard() {
+  const { isApiSession } = useAuth();
   const { users, roles, departments, activityLogs } = useData();
+  const { toast } = useToast();
 
-  const activeUsers = useMemo(() => users.filter((u) => u.status === 'ACTIVE').length, [users]);
-  const lockedUsers = useMemo(() => users.filter((u) => u.status === 'LOCKED').length, [users]);
+  const [dashboardData, setDashboardData] = useState(null);
+  const [loading, setLoading] = useState(false);
 
-  const roleChartData = useMemo(() => {
-    return roles.map((r) => ({
-      name: r.code,
-      label: r.name,
+  const loadDashboard = useCallback(async () => {
+    if (!isApiSession) return;
+    setLoading(true);
+    try {
+      const data = await getAdminDashboardApi();
+      setDashboardData(data);
+    } catch (err) {
+      toast.error(err?.message || 'Không thể tải dữ liệu tổng quan từ API.');
+    } finally {
+      setLoading(false);
+    }
+  }, [isApiSession, toast]);
+
+  useEffect(() => {
+    if (!isApiSession) return undefined;
+    const timer = setTimeout(() => {
+      loadDashboard();
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [isApiSession, loadDashboard]);
+
+  const offlineSummary = useMemo(() => {
+    const activeUsers = users.filter((u) => u.status === 'ACTIVE').length;
+    const lockedUsers = users.filter((u) => u.status === 'LOCKED').length;
+    const activeDepartments = departments.filter((d) => d.status === 'ACTIVE').length;
+
+    const usersByRole = roles.map((r) => ({
+      roleCode: r.code,
+      roleName: r.name,
       count: users.filter((u) => u.role === r.code).length,
-      color: ROLE_COLORS[r.code] || '#3b82f6',
     }));
-  }, [roles, users]);
 
-  const activityByModule = useMemo(() => {
     const map = new Map();
     activityLogs.forEach((log) => {
       map.set(log.module, (map.get(log.module) || 0) + 1);
     });
-    return Array.from(map.entries()).map(([module, count]) => ({ module, count }));
-  }, [activityLogs]);
+    const activityByModule = Array.from(map.entries()).map(([module, count]) => ({ module, count }));
+
+    return {
+      totalUsers: users.length,
+      activeUsers,
+      lockedUsers,
+      totalRoles: roles.length,
+      totalDepartments: departments.length,
+      activeDepartments,
+      usersByRole,
+      activityByModule,
+      recentLogs: activityLogs.slice(0, 6),
+    };
+  }, [users, roles, departments, activityLogs]);
+
+  const summary = useMemo(() => {
+    if (!isApiSession) return offlineSummary;
+    if (dashboardData) return dashboardData;
+    return {
+      totalUsers: 0,
+      activeUsers: 0,
+      lockedUsers: 0,
+      totalRoles: 0,
+      totalDepartments: 0,
+      activeDepartments: 0,
+      usersByRole: [],
+      activityByModule: [],
+      recentLogs: [],
+    };
+  }, [isApiSession, dashboardData, offlineSummary]);
+
+  const roleChartData = useMemo(
+    () =>
+      summary.usersByRole.map((r) => ({
+        name: r.roleCode,
+        label: r.roleName,
+        count: r.count,
+        color: ROLE_COLORS[r.roleCode] || '#3b82f6',
+      })),
+    [summary.usersByRole]
+  );
+
+  if (isApiSession && loading && !dashboardData) {
+    return <LoadingState message="Đang tải dữ liệu tổng quan quản trị hệ thống..." />;
+  }
 
   return (
     <div className="space-y-6">
@@ -54,13 +125,26 @@ export default function AdminDashboard() {
         title="Tổng quan Quản trị Hệ thống"
         description="Theo dõi tình trạng tài khoản, cơ cấu phòng ban, phân quyền và nhật ký hoạt động trên toàn hệ thống SecuAM."
         actions={
-          <Link
-            to="/admin/users"
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-sm font-medium shadow-xs"
-          >
-            <Users className="w-4 h-4" />
-            Quản lý tài khoản
-          </Link>
+          <div className="flex items-center gap-2">
+            {isApiSession && (
+              <button
+                type="button"
+                onClick={loadDashboard}
+                disabled={loading}
+                className="inline-flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-sm font-medium cursor-pointer disabled:opacity-50"
+              >
+                <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+                Làm mới
+              </button>
+            )}
+            <Link
+              to="/admin/users"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-sm font-medium shadow-xs"
+            >
+              <Users className="w-4 h-4" />
+              Quản lý tài khoản
+            </Link>
+          </div>
         }
       />
 
@@ -68,29 +152,29 @@ export default function AdminDashboard() {
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         <StatCard
           title="Tổng số tài khoản"
-          value={users.length}
-          subtitle={`${roles.length} vai trò được cấu hình`}
+          value={summary.totalUsers}
+          subtitle={`${summary.totalRoles} vai trò được cấu hình`}
           icon={Users}
           tone="navy"
         />
         <StatCard
           title="Tài khoản đang hoạt động"
-          value={activeUsers}
-          subtitle={`Chiếm ${users.length ? Math.round((activeUsers / users.length) * 100) : 0}% tổng tài khoản`}
+          value={summary.activeUsers}
+          subtitle={`Chiếm ${summary.totalUsers ? Math.round((summary.activeUsers / summary.totalUsers) * 100) : 0}% tổng tài khoản`}
           icon={UserCheck}
           tone="emerald"
         />
         <StatCard
           title="Tài khoản bị khóa"
-          value={lockedUsers}
-          subtitle={lockedUsers > 0 ? 'Cần kiểm tra lại trạng thái' : 'Không có tài khoản bị khóa'}
+          value={summary.lockedUsers}
+          subtitle={summary.lockedUsers > 0 ? 'Cần kiểm tra lại trạng thái' : 'Không có tài khoản bị khóa'}
           icon={Lock}
           tone="red"
         />
         <StatCard
           title="Tổng số phòng ban"
-          value={departments.length}
-          subtitle={`${departments.filter((d) => d.status === 'ACTIVE').length} phòng ban đang hoạt động`}
+          value={summary.totalDepartments}
+          subtitle={`${summary.activeDepartments} phòng ban đang hoạt động`}
           icon={Building2}
           tone="blue"
         />
@@ -140,24 +224,30 @@ export default function AdminDashboard() {
             <h3 className="text-base font-bold text-slate-900">Biểu đồ hoạt động hệ thống theo phân hệ</h3>
             <p className="text-xs text-slate-500 mt-0.5">Tần suất thao tác được ghi nhận trong nhật ký hệ thống</p>
           </div>
-          <div className="h-72">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={activityByModule} margin={{ top: 10, right: 16, left: -16, bottom: 20 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                <XAxis
-                  dataKey="module"
-                  tick={{ fontSize: 11, fill: '#475569' }}
-                  interval={0}
-                  angle={-15}
-                  textAnchor="end"
-                  height={50}
-                />
-                <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#475569' }} />
-                <Tooltip formatter={(v) => [`${v} lượt`, 'Số thao tác']} />
-                <Bar dataKey="count" fill="#1d4ed8" radius={[6, 6, 0, 0]} maxBarSize={44} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
+          {summary.activityByModule.length === 0 ? (
+            <div className="h-72 flex items-center justify-center text-sm text-slate-500">
+              Chưa có dữ liệu thao tác được ghi nhận.
+            </div>
+          ) : (
+            <div className="h-72">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={summary.activityByModule} margin={{ top: 10, right: 16, left: -16, bottom: 20 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                  <XAxis
+                    dataKey="module"
+                    tick={{ fontSize: 11, fill: '#475569' }}
+                    interval={0}
+                    angle={-15}
+                    textAnchor="end"
+                    height={50}
+                  />
+                  <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#475569' }} />
+                  <Tooltip formatter={(v) => [`${v} lượt`, 'Số thao tác']} />
+                  <Bar dataKey="count" fill="#1d4ed8" radius={[6, 6, 0, 0]} maxBarSize={44} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          )}
         </div>
       </div>
 
@@ -188,23 +278,31 @@ export default function AdminDashboard() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-sm">
-              {activityLogs.slice(0, 6).map((log) => (
-                <tr key={log.id} className="hover:bg-slate-50">
-                  <td className="px-4 py-3 text-xs text-slate-500 whitespace-nowrap">{log.timestamp}</td>
-                  <td className="px-4 py-3">
-                    <div className="font-medium text-slate-900">{log.actorName}</div>
-                    <div className="text-xs text-slate-500">{log.actorEmail}</div>
+              {summary.recentLogs.length === 0 ? (
+                <tr>
+                  <td colSpan={5} className="px-4 py-8 text-center text-sm text-slate-500">
+                    Chưa có hoạt động nào được ghi nhận.
                   </td>
-                  <td className="px-4 py-3">
-                    <Badge tone={ROLE_META[log.role]?.tone || 'slate'}>{log.role}</Badge>
-                  </td>
-                  <td className="px-4 py-3">
-                    <span className="font-mono text-xs font-semibold text-slate-800">{log.action}</span>
-                    <div className="text-xs text-slate-500">{log.module}</div>
-                  </td>
-                  <td className="px-4 py-3 text-xs text-slate-700">{log.target}</td>
                 </tr>
-              ))}
+              ) : (
+                summary.recentLogs.map((log) => (
+                  <tr key={log.id} className="hover:bg-slate-50">
+                    <td className="px-4 py-3 text-xs text-slate-500 whitespace-nowrap">{log.timestamp}</td>
+                    <td className="px-4 py-3">
+                      <div className="font-medium text-slate-900">{log.actorName}</div>
+                      <div className="text-xs text-slate-500">{log.actorEmail}</div>
+                    </td>
+                    <td className="px-4 py-3">
+                      <Badge tone={ROLE_META[log.role]?.tone || 'slate'}>{log.role}</Badge>
+                    </td>
+                    <td className="px-4 py-3">
+                      <span className="font-mono text-xs font-semibold text-slate-800">{log.action}</span>
+                      <div className="text-xs text-slate-500">{log.module}</div>
+                    </td>
+                    <td className="px-4 py-3 text-xs text-slate-700">{log.target}</td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </div>

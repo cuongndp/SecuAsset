@@ -1,5 +1,6 @@
 using backend.Dtos.Common;
 using backend.Dtos.Locations;
+using backend.Services.AuditLogs;
 using Microsoft.EntityFrameworkCore;
 using SecuAsset.Api.Data;
 using SecuAsset.Api.Models;
@@ -9,10 +10,12 @@ namespace backend.Services.Locations;
 public class LocationService : ILocationService
 {
     private readonly AppDbContext _db;
+    private readonly IAuditLogService _audit;
 
-    public LocationService(AppDbContext db)
+    public LocationService(AppDbContext db, IAuditLogService audit)
     {
         _db = db;
+        _audit = audit;
     }
 
     public async Task<ApiResponse<List<LocationDto>>> GetAllAsync(
@@ -82,6 +85,14 @@ public class LocationService : ILocationService
         _db.Locations.Add(entity);
         await _db.SaveChangesAsync(ct);
 
+        await _audit.LogAsync(
+            "CREATE_LOCATION",
+            "Quản lý vị trí",
+            $"{entity.LocationCode} — {entity.LocationName}",
+            "Locations",
+            entity.LocationId.ToString(),
+            ct: ct);
+
         var dto = new LocationDto
         {
             LocationId = entity.LocationId,
@@ -127,6 +138,14 @@ public class LocationService : ILocationService
         ApplySaveFields(entity, request, code);
         await _db.SaveChangesAsync(ct);
 
+        await _audit.LogAsync(
+            "UPDATE_LOCATION",
+            "Quản lý vị trí",
+            $"{entity.LocationCode} — {entity.LocationName}",
+            "Locations",
+            entity.LocationId.ToString(),
+            ct: ct);
+
         var dto = await ProjectToDto(
                 _db.Locations.AsNoTracking().Where(l => l.LocationId == id && !l.IsDeleted))
             .FirstAsync(ct);
@@ -164,6 +183,16 @@ public class LocationService : ILocationService
         entity.DeletedAt = DateTime.UtcNow;
 
         await _db.SaveChangesAsync(ct);
+
+        await _audit.LogAsync(
+            "DELETE_LOCATION",
+            "Quản lý vị trí",
+            $"{entity.LocationName} (ID: {entity.LocationId})",
+            "Locations",
+            entity.LocationId.ToString(),
+            status: "WARNING",
+            ct: ct);
+
         return ApiResponse<object>.Ok(null, "Đã xóa vị trí thành công");
     }
 

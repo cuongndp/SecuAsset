@@ -1,18 +1,74 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { RefreshCw } from 'lucide-react';
 import { PageHeader } from '../../components/common/PageHeader';
 import { DataTable } from '../../components/tables/DataTable';
 import { Badge } from '../../components/common/Badge';
+import { useAuth } from '../../hooks/useAuth';
 import { useData } from '../../hooks/useData';
+import { useToast } from '../../hooks/useToast';
+import { getAuditLogsApi } from '../../services/auditLogService';
+import { getUsersApi } from '../../services/userService';
 import { ROLE_META } from '../../utils/formatters';
 
 export default function AdminActivityLogs() {
+  const { isApiSession } = useAuth();
   const { activityLogs, users } = useData();
+  const { toast } = useToast();
+
   const [search, setSearch] = useState('');
   const [userFilter, setUserFilter] = useState('ALL');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
 
+  const [apiLogs, setApiLogs] = useState([]);
+  const [apiUsers, setApiUsers] = useState([]);
+  const [loadingList, setLoadingList] = useState(false);
+
+  useEffect(() => {
+    if (!isApiSession) return undefined;
+    let active = true;
+    getUsersApi()
+      .then((list) => {
+        if (active) setApiUsers(list);
+      })
+      .catch(() => {
+        // Bỏ qua nếu không tải được danh sách người dùng cho bộ lọc
+      });
+    return () => {
+      active = false;
+    };
+  }, [isApiSession]);
+
+  const loadApiLogs = useCallback(async () => {
+    if (!isApiSession) return;
+    setLoadingList(true);
+    try {
+      const list = await getAuditLogsApi({
+        search,
+        actorEmail: userFilter,
+        fromDate: startDate,
+        toDate: endDate,
+      });
+      setApiLogs(list);
+    } catch (err) {
+      toast.error(err?.message || 'Không thể tải nhật ký hoạt động từ API.');
+    } finally {
+      setLoadingList(false);
+    }
+  }, [isApiSession, search, userFilter, startDate, endDate, toast]);
+
+  useEffect(() => {
+    if (!isApiSession) return undefined;
+    const timer = setTimeout(() => {
+      loadApiLogs();
+    }, 200);
+    return () => clearTimeout(timer);
+  }, [isApiSession, loadApiLogs]);
+
+  const userOptions = isApiSession ? apiUsers : users;
+
   const filteredLogs = useMemo(() => {
+    if (isApiSession) return apiLogs;
     const kw = search.trim().toLowerCase();
     return activityLogs.filter((log) => {
       const matchSearch =
@@ -30,7 +86,7 @@ export default function AdminActivityLogs() {
 
       return matchSearch && matchUser && matchStart && matchEnd;
     });
-  }, [activityLogs, search, userFilter, startDate, endDate]);
+  }, [isApiSession, apiLogs, activityLogs, search, userFilter, startDate, endDate]);
 
   const columns = [
     {
@@ -73,7 +129,7 @@ export default function AdminActivityLogs() {
     },
     {
       key: 'ipAddress',
-      label: 'Địa chỉ IP mẫu',
+      label: isApiSession ? 'Địa chỉ IP' : 'Địa chỉ IP mẫu',
       render: (r) => <span className="font-mono text-xs text-slate-500">{r.ipAddress}</span>,
     },
     {
@@ -92,11 +148,25 @@ export default function AdminActivityLogs() {
       <PageHeader
         title="Nhật ký Hoạt động Hệ thống"
         description="Ghi nhận tự động mọi thao tác quản trị, cấp phát, thu hồi và xử lý yêu cầu theo thời gian thực."
+        actions={
+          isApiSession ? (
+            <button
+              type="button"
+              onClick={loadApiLogs}
+              disabled={loadingList}
+              className="inline-flex items-center gap-2 px-3 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-xl hover:bg-slate-50 cursor-pointer disabled:opacity-50"
+            >
+              <RefreshCw className={`w-4 h-4 ${loadingList ? 'animate-spin' : ''}`} />
+              Làm mới
+            </button>
+          ) : null
+        }
       />
 
       <DataTable
         columns={columns}
         data={filteredLogs}
+        loading={isApiSession && loadingList}
         searchValue={search}
         onSearchChange={setSearch}
         searchPlaceholder="Tìm hành động, đối tượng, email..."
@@ -109,11 +179,14 @@ export default function AdminActivityLogs() {
               className="px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg outline-none"
             >
               <option value="ALL">Tất cả người dùng</option>
-              {users.map((u) => (
-                <option key={u.id} value={u.email}>
-                  {u.fullName} ({u.role})
-                </option>
-              ))}
+              {userOptions.map((u) => {
+                const filterVal = u.email || u.username;
+                return (
+                  <option key={u.id} value={filterVal}>
+                    {u.fullName} ({u.role})
+                  </option>
+                );
+              })}
             </select>
             <input
               type="date"

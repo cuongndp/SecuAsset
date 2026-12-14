@@ -1,5 +1,7 @@
 ﻿using backend.Middleware;
+using backend.Services.AuditLogs;
 using backend.Services.Categories;
+using backend.Services.Dashboard;
 using backend.Services.Departments;
 using backend.Services.Locations;
 using backend.Services.Settings;
@@ -78,6 +80,8 @@ builder.Services.AddScoped<IUserService, UserService>();
 builder.Services.AddScoped<ICategoryService, CategoryService>();
 builder.Services.AddScoped<ILocationService, LocationService>();
 builder.Services.AddScoped<ISettingService, SettingService>();
+builder.Services.AddScoped<IAuditLogService, AuditLogService>();
+builder.Services.AddScoped<IAdminDashboardService, AdminDashboardService>();
 
 builder.Services.AddCors(o => o.AddPolicy("web", p => p
     .WithOrigins("http://localhost:8080")
