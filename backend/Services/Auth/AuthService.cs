@@ -1,5 +1,6 @@
 ﻿using backend.Dtos.Auth;
 using backend.Dtos.Common;
+using backend.Services.AuditLogs;
 using Microsoft.EntityFrameworkCore;
 using SecuAsset.Api.Data;
 using SecuAsset.Api.Models;
@@ -19,16 +20,19 @@ public class AuthService : IAuthService
     private readonly AppDbContext _context;
     private readonly ITokenServices _tokens;
     private readonly IConnectionMultiplexer _redis;
+    private readonly IAuditLogService _audit;
     private readonly ILogger<AuthService> _logger;
 
     public AuthService(AppDbContext context,
                        ITokenServices tokens,
                        IConnectionMultiplexer redis,
+                       IAuditLogService audit,
                        ILogger<AuthService> logger)
     {
         _context = context;
         _tokens = tokens;
         _redis = redis;
+        _audit = audit;
         _logger = logger;
     }
 
@@ -60,6 +64,20 @@ public class AuthService : IAuthService
             user.FailedLoginCount++;
             var justLocked = user.FailedLoginCount >= MaxFailedAttempts;
             await _context.SaveChangesAsync(ct);
+
+            await _audit.LogAsync(
+                justLocked ? "AUTO_LOCK_USER" : "LOGIN_FAILED",
+                "Xác thực hệ thống",
+                justLocked ? $"Khóa tự động tài khoản {user.Username} sau 5 lần sai mật khẩu" : $"Sai mật khẩu ({user.Username})",
+                "Users",
+                user.UserId.ToString(),
+                status: justLocked ? "WARNING" : "FAILED",
+                actorUserId: user.UserId,
+                actorEmail: user.Email ?? user.Username,
+                actorName: user.FullName,
+                roleCode: user.Role?.RoleCode,
+                ipAddress: ip,
+                ct: ct);
 
             return new LoginResponse
             {
@@ -98,6 +116,20 @@ public class AuthService : IAuthService
 
         _context.UserSessions.Add(session);
         await _context.SaveChangesAsync(ct);              // SessionId có sau bước này
+
+        await _audit.LogAsync(
+            "LOGIN",
+            "Xác thực hệ thống",
+            $"Đăng nhập thành công ({user.Username})",
+            "Users",
+            user.UserId.ToString(),
+            status: "SUCCESS",
+            actorUserId: user.UserId,
+            actorEmail: user.Email ?? user.Username,
+            actorName: user.FullName,
+            roleCode: user.Role.RoleCode,
+            ipAddress: ip,
+            ct: ct);
 
         return await IssueAuthResponseAsync(user, session, refreshToken.Token, now, "Không ghi được session vào Redis", ct);
     }
@@ -216,6 +248,18 @@ public class AuthService : IAuthService
 
         await _context.SaveChangesAsync(ct);
 
+        await _audit.LogAsync(
+            "UPDATE_PROFILE",
+            "Hồ sơ cá nhân",
+            $"{user.FullName} ({user.Username})",
+            "Users",
+            user.UserId.ToString(),
+            actorUserId: user.UserId,
+            actorEmail: user.Email ?? user.Username,
+            actorName: user.FullName,
+            roleCode: user.Role.RoleCode,
+            ct: ct);
+
         var dto = await BuildUserInfoAsync(user, ct);
         return ApiResponse<UserInfoDto>.Ok(dto, "Đã cập nhật thông tin cá nhân");
     }
@@ -255,6 +299,17 @@ public class AuthService : IAuthService
         }
 
         await _context.SaveChangesAsync(ct);
+
+        await _audit.LogAsync(
+            "CHANGE_PASSWORD",
+            "Hồ sơ cá nhân",
+            $"Đổi mật khẩu tài khoản {user.Username}",
+            "Users",
+            user.UserId.ToString(),
+            actorUserId: user.UserId,
+            actorEmail: user.Email ?? user.Username,
+            actorName: user.FullName,
+            ct: ct);
 
         try
         {

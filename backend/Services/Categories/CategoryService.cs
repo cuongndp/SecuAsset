@@ -1,5 +1,6 @@
 ﻿using backend.Dtos.Categories;
 using backend.Dtos.Common;
+using backend.Services.AuditLogs;
 using Microsoft.EntityFrameworkCore;
 using SecuAsset.Api.Data;
 using SecuAsset.Api.Models;
@@ -9,10 +10,12 @@ namespace backend.Services.Categories;
 public class CategoryService : ICategoryService
 {
     private readonly AppDbContext _db;
+    private readonly IAuditLogService _audit;
 
-    public CategoryService(AppDbContext db)
+    public CategoryService(AppDbContext db, IAuditLogService audit)
     {
         _db = db;
+        _audit = audit;
     }
 
     public async Task<ApiResponse<List<CategoryDto>>> GetAllAsync(
@@ -75,6 +78,14 @@ public class CategoryService : ICategoryService
         _db.Categories.Add(entity);
         await _db.SaveChangesAsync(ct);
 
+        await _audit.LogAsync(
+            "CREATE_CATEGORY",
+            "Danh mục tài sản",
+            $"{entity.CategoryCode} — {entity.CategoryName}",
+            "Categories",
+            entity.CategoryId.ToString(),
+            ct: ct);
+
         var dto = new CategoryDto
         {
             CategoryId = entity.CategoryId,
@@ -111,6 +122,14 @@ public class CategoryService : ICategoryService
 
         await _db.SaveChangesAsync(ct);
 
+        await _audit.LogAsync(
+            "UPDATE_CATEGORY",
+            "Danh mục tài sản",
+            $"{entity.CategoryCode} — {entity.CategoryName}",
+            "Categories",
+            entity.CategoryId.ToString(),
+            ct: ct);
+
         var dto = await ProjectToDto(
                 _db.Categories.AsNoTracking().Where(c => c.CategoryId == id && !c.IsDeleted))
             .FirstAsync(ct);
@@ -142,6 +161,16 @@ public class CategoryService : ICategoryService
         entity.DeletedAt = DateTime.UtcNow;
 
         await _db.SaveChangesAsync(ct);
+
+        await _audit.LogAsync(
+            "DELETE_CATEGORY",
+            "Danh mục tài sản",
+            $"{entity.CategoryName} (ID: {entity.CategoryId})",
+            "Categories",
+            entity.CategoryId.ToString(),
+            status: "WARNING",
+            ct: ct);
+
         return ApiResponse<object>.Ok(null, "Đã xóa danh mục thành công");
     }
 

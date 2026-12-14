@@ -1,5 +1,6 @@
 ﻿using backend.Dtos.Common;
 using backend.Dtos.Departments;
+using backend.Services.AuditLogs;
 using Microsoft.EntityFrameworkCore;
 using SecuAsset.Api.Data;
 using SecuAsset.Api.Models;
@@ -9,10 +10,12 @@ namespace backend.Services.Departments;
 public class DepartmentService : IDepartmentService
 {
     private readonly AppDbContext _db;
+    private readonly IAuditLogService _audit;
 
-    public DepartmentService(AppDbContext db)
+    public DepartmentService(AppDbContext db, IAuditLogService audit)
     {
         _db = db;
+        _audit = audit;
     }
 
     public async Task<ApiResponse<List<DepartmentDto>>> GetAllAsync(DepartmentQueryParams query, CancellationToken ct = default)
@@ -101,6 +104,14 @@ public class DepartmentService : IDepartmentService
         _db.Departments.Add(entity);
         await _db.SaveChangesAsync(ct);
 
+        await _audit.LogAsync(
+            "CREATE_DEPARTMENT",
+            "Quản lý phòng ban",
+            $"{entity.DepartmentCode} — {entity.DepartmentName}",
+            "Departments",
+            entity.DepartmentId.ToString(),
+            ct: ct);
+
         return ApiResponse<DepartmentDto>.Ok(ToDto(entity, 0), "Đã thêm phòng ban thành công");
     }
 
@@ -128,6 +139,14 @@ public class DepartmentService : IDepartmentService
 
         await _db.SaveChangesAsync(ct);
 
+        await _audit.LogAsync(
+            "UPDATE_DEPARTMENT",
+            "Quản lý phòng ban",
+            $"{entity.DepartmentCode} — {entity.DepartmentName}",
+            "Departments",
+            entity.DepartmentId.ToString(),
+            ct: ct);
+
         var memberCount = entity.Users.Count(u => !u.IsDeleted);
         return ApiResponse<DepartmentDto>.Ok(ToDto(entity, memberCount), "Đã cập nhật phòng ban");
     }
@@ -148,6 +167,16 @@ public class DepartmentService : IDepartmentService
         entity.DepartmentCode = $"{entity.DepartmentCode}_DEL_{entity.DepartmentId}";
 
         await _db.SaveChangesAsync(ct);
+
+        await _audit.LogAsync(
+            "DELETE_DEPARTMENT",
+            "Quản lý phòng ban",
+            $"{entity.DepartmentName} (ID: {entity.DepartmentId})",
+            "Departments",
+            entity.DepartmentId.ToString(),
+            status: "WARNING",
+            ct: ct);
+
         return ApiResponse<object>.Ok(null, "Đã xóa phòng ban thành công");
     }
 

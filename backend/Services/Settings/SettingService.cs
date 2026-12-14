@@ -1,5 +1,6 @@
 using backend.Dtos.Common;
 using backend.Dtos.Settings;
+using backend.Services.AuditLogs;
 using Microsoft.EntityFrameworkCore;
 using SecuAsset.Api.Data;
 using SecuAsset.Api.Models;
@@ -9,10 +10,12 @@ namespace backend.Services.Settings;
 public class SettingService : ISettingService
 {
     private readonly AppDbContext _db;
+    private readonly IAuditLogService _audit;
 
-    public SettingService(AppDbContext db)
+    public SettingService(AppDbContext db, IAuditLogService audit)
     {
         _db = db;
+        _audit = audit;
     }
 
     public async Task<ApiResponse<SystemSettingsDto>> GetAsync(CancellationToken ct = default)
@@ -47,6 +50,15 @@ public class SettingService : ISettingService
         entity.UpdatedAt = DateTime.UtcNow;
 
         await _db.SaveChangesAsync(ct);
+
+        await _audit.LogAsync(
+            "UPDATE_SETTINGS",
+            "Cấu hình hệ thống",
+            $"{entity.SystemName} (Timeout: {entity.SessionTimeoutMinutes} phút)",
+            "SystemSettings",
+            "1",
+            ct: ct);
+
         return ApiResponse<SystemSettingsDto>.Ok(ToDto(entity), "Đã lưu cấu hình hệ thống thành công");
     }
 

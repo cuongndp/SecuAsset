@@ -1,5 +1,6 @@
 ﻿using backend.Dtos.Common;
 using backend.Dtos.Users;
+using backend.Services.AuditLogs;
 using Microsoft.EntityFrameworkCore;
 using SecuAsset.Api.Data;
 using SecuAsset.Api.Models;
@@ -11,11 +12,13 @@ namespace backend.Services.Users
     {
         private readonly AppDbContext _db;
         private readonly IConnectionMultiplexer _redis;
+        private readonly IAuditLogService _audit;
 
-        public UserService(AppDbContext db, IConnectionMultiplexer redis)
+        public UserService(AppDbContext db, IConnectionMultiplexer redis, IAuditLogService audit)
         {
             _db = db;
             _redis = redis;
+            _audit = audit;
         }
 
         public async Task<ApiResponse<List<UserDto>>> GetAllAsync(UserQueryParams query, CancellationToken ct = default)
@@ -153,6 +156,14 @@ namespace backend.Services.Users
             _db.Users.Add(entity);
             await _db.SaveChangesAsync(ct);
 
+            await _audit.LogAsync(
+                "CREATE_USER",
+                "Quản lý tài khoản",
+                $"{entity.FullName} (@{entity.Username} · {role.RoleCode})",
+                "Users",
+                entity.UserId.ToString(),
+                ct: ct);
+
             var dto = new UserDto
             {
                 UserId = entity.UserId,
@@ -229,6 +240,16 @@ namespace backend.Services.Users
 
             await _db.SaveChangesAsync(ct);
 
+            await _audit.LogAsync(
+                "UPDATE_USER",
+                "Quản lý tài khoản",
+                $"{entity.FullName} (@{entity.Username} · {role.RoleCode})",
+                "Users",
+                entity.UserId.ToString(),
+                status: newIsActive ? "SUCCESS" : "WARNING",
+                actorUserId: currentUserId,
+                ct: ct);
+
             var dto = new UserDto
             {
                 UserId = entity.UserId,
@@ -303,6 +324,16 @@ namespace backend.Services.Users
 
             await _db.SaveChangesAsync(ct);
 
+            await _audit.LogAsync(
+                newIsActive ? "UNLOCK_USER" : "LOCK_USER",
+                "Quản lý tài khoản",
+                $"{entity.FullName} (@{entity.Username})",
+                "Users",
+                entity.UserId.ToString(),
+                status: newIsActive ? "SUCCESS" : "WARNING",
+                actorUserId: currentUserId,
+                ct: ct);
+
             var dto = new UserDto
             {
                 UserId = entity.UserId,
@@ -352,6 +383,16 @@ namespace backend.Services.Users
 
             await RevokeAllSessionsAsync(id, "Tài khoản đã bị xóa", ct);
             await _db.SaveChangesAsync(ct);
+
+            await _audit.LogAsync(
+                "DELETE_USER",
+                "Quản lý tài khoản",
+                $"{entity.FullName} (ID: {entity.UserId})",
+                "Users",
+                entity.UserId.ToString(),
+                status: "WARNING",
+                actorUserId: currentUserId,
+                ct: ct);
 
             return ApiResponse<object>.Ok(null, "Đã xóa tài khoản thành công");
         }
