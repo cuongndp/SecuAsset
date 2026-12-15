@@ -1,3 +1,4 @@
+using backend.Authorization;
 using backend.Dtos.Locations;
 using backend.Services.Locations;
 using Microsoft.AspNetCore.Authorization;
@@ -18,6 +19,7 @@ public class LocationsController : ControllerBase
     }
 
     [HttpGet]
+    [HasPermission(Perms.Locations, PermissionAction.View)]
     public async Task<IActionResult> GetAll([FromQuery] LocationQueryParams query, CancellationToken ct)
     {
         var res = await _service.GetAllAsync(query, ct);
@@ -25,6 +27,7 @@ public class LocationsController : ControllerBase
     }
 
     [HttpGet("{id:int}")]
+    [HasPermission(Perms.Locations, PermissionAction.View)]
     public async Task<IActionResult> GetById(int id, CancellationToken ct)
     {
         var res = await _service.GetByIdAsync(id, ct);
@@ -32,7 +35,7 @@ public class LocationsController : ControllerBase
     }
 
     [HttpPost]
-    [Authorize(Roles = "ADMIN")]
+    [HasPermission(Perms.Locations, PermissionAction.Create)]
     public async Task<IActionResult> Create([FromBody] SaveLocationRequest request, CancellationToken ct)
     {
         var res = await _service.CreateAsync(request, ct);
@@ -40,7 +43,7 @@ public class LocationsController : ControllerBase
     }
 
     [HttpPut("{id:int}")]
-    [Authorize(Roles = "ADMIN")]
+    [HasPermission(Perms.Locations, PermissionAction.Update)]
     public async Task<IActionResult> Update(int id, [FromBody] SaveLocationRequest request, CancellationToken ct)
     {
         var res = await _service.UpdateAsync(id, request, ct);
@@ -51,7 +54,7 @@ public class LocationsController : ControllerBase
     }
 
     [HttpDelete("{id:int}")]
-    [Authorize(Roles = "ADMIN")]
+    [HasPermission(Perms.Locations, PermissionAction.Delete)]
     public async Task<IActionResult> Delete(int id, CancellationToken ct)
     {
         var res = await _service.DeleteAsync(id, ct);

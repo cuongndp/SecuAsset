@@ -14,14 +14,4 @@ public class RolePermission
 
     public Role Role { get; set; } = null!;
     public Permission Permission { get; set; } = null!;
-
-    /// <summary>Kiểm tra quyền theo hành động: view, create, update, delete.</summary>
-    public bool HasPermission(string action) => action?.ToLowerInvariant() switch
-    {
-        "view" or "read" => CanView,
-        "create" or "add" => CanCreate,
-        "update" or "edit" => CanUpdate,
-        "delete" or "remove" => CanDelete,
-        _ => false
-    };
 }

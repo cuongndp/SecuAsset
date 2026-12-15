@@ -1,3 +1,4 @@
+using backend.Authorization;
 using backend.Dtos.Settings;
 using backend.Services.Settings;
 using Microsoft.AspNetCore.Authorization;
@@ -18,6 +19,7 @@ public class SettingsController : ControllerBase
     }
 
     [HttpGet]
+    [HasPermission(Perms.Settings, PermissionAction.View)]
     public async Task<IActionResult> Get(CancellationToken ct)
     {
         var res = await _service.GetAsync(ct);
@@ -25,7 +27,7 @@ public class SettingsController : ControllerBase
     }
 
     [HttpPut]
-    [Authorize(Roles = "ADMIN")]
+    [HasPermission(Perms.Settings, PermissionAction.Update)]
     public async Task<IActionResult> Update([FromBody] UpdateSystemSettingsRequest request, CancellationToken ct)
     {
         var res = await _service.UpdateAsync(request, ct);

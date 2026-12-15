@@ -69,7 +69,11 @@ public class HasPermissionFilter : IAsyncAuthorizationFilter
             from u in _db.Users
             join rp in _db.RolePermissions on u.RoleId equals rp.RoleId
             join p in _db.Permissions on rp.PermissionId equals p.PermissionId
-            where u.UserId == userId && !u.IsDeleted && p.PermissionCode == _permissionCode
+            where u.UserId == userId
+                  && !u.IsDeleted
+                  && u.IsActive
+                  && !u.Role.IsDeleted
+                  && p.PermissionCode == _permissionCode
             select rp;
 
         var allowed = await query.AnyAsync(flag, ctx.HttpContext.RequestAborted);
@@ -79,5 +83,5 @@ public class HasPermissionFilter : IAsyncAuthorizationFilter
     }
 
     private static JsonResult Fail(int status, string code, string message) =>
-        new(new { status, code, message }) { StatusCode = status };
+        new(new { success = false, status, code, message }) { StatusCode = status };
 }

@@ -1,4 +1,5 @@
-﻿using backend.Dtos.Categories;
+﻿using backend.Authorization;
+using backend.Dtos.Categories;
 using backend.Services.Categories;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -18,6 +19,7 @@ public class CategoriesController : ControllerBase
     }
 
     [HttpGet]
+    [HasPermission(Perms.Categories, PermissionAction.View)]
     public async Task<IActionResult> GetAll([FromQuery] CategoryQueryParams query, CancellationToken ct)
     {
         var res = await _service.GetAllAsync(query, ct);
@@ -25,6 +27,7 @@ public class CategoriesController : ControllerBase
     }
 
     [HttpGet("{id:int}")]
+    [HasPermission(Perms.Categories, PermissionAction.View)]
     public async Task<IActionResult> GetById(int id, CancellationToken ct)
     {
         var res = await _service.GetByIdAsync(id, ct);
@@ -32,7 +35,7 @@ public class CategoriesController : ControllerBase
     }
 
     [HttpPost]
-    [Authorize(Roles = "ADMIN,MANAGER")]
+    [HasPermission(Perms.Categories, PermissionAction.Create)]
     public async Task<IActionResult> Create([FromBody] SaveCategoryRequest request, CancellationToken ct)
     {
         var res = await _service.CreateAsync(request, ct);
@@ -40,7 +43,7 @@ public class CategoriesController : ControllerBase
     }
 
     [HttpPut("{id:int}")]
-    [Authorize(Roles = "ADMIN,MANAGER")]
+    [HasPermission(Perms.Categories, PermissionAction.Update)]
     public async Task<IActionResult> Update(int id, [FromBody] SaveCategoryRequest request, CancellationToken ct)
     {
         var res = await _service.UpdateAsync(id, request, ct);
@@ -51,7 +54,7 @@ public class CategoriesController : ControllerBase
     }
 
     [HttpDelete("{id:int}")]
-    [Authorize(Roles = "ADMIN")]
+    [HasPermission(Perms.Categories, PermissionAction.Delete)]
     public async Task<IActionResult> Delete(int id, CancellationToken ct)
     {
         var res = await _service.DeleteAsync(id, ct);

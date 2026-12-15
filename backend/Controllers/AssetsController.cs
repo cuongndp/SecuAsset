@@ -1,3 +1,4 @@
+using backend.Authorization;
 using backend.Dtos.Assets;
 using backend.Services.Assets;
 using Microsoft.AspNetCore.Authorization;
@@ -18,7 +19,7 @@ public class AssetsController : ControllerBase
     }
 
     [HttpGet]
-    [Authorize(Roles = "ADMIN,MANAGER")]
+    [HasPermission(Perms.Assets, PermissionAction.View)]
     public async Task<IActionResult> GetAll([FromQuery] AssetQueryParams query, CancellationToken ct)
     {
         var res = await _service.GetAllAsync(query, ct);
@@ -26,7 +27,7 @@ public class AssetsController : ControllerBase
     }
 
     [HttpGet("{id:int}")]
-    [Authorize(Roles = "ADMIN,MANAGER")]
+    [HasPermission(Perms.Assets, PermissionAction.View)]
     public async Task<IActionResult> GetById(int id, CancellationToken ct)
     {
         var res = await _service.GetByIdAsync(id, ct);
@@ -34,7 +35,7 @@ public class AssetsController : ControllerBase
     }
 
     [HttpPost]
-    [Authorize(Roles = "ADMIN,MANAGER")]
+    [HasPermission(Perms.Assets, PermissionAction.Create)]
     public async Task<IActionResult> Create([FromBody] SaveAssetRequest request, CancellationToken ct)
     {
         var res = await _service.CreateAsync(request, ct);
@@ -42,7 +43,7 @@ public class AssetsController : ControllerBase
     }
 
     [HttpPut("{id:int}")]
-    [Authorize(Roles = "ADMIN,MANAGER")]
+    [HasPermission(Perms.Assets, PermissionAction.Update)]
     public async Task<IActionResult> Update(int id, [FromBody] SaveAssetRequest request, CancellationToken ct)
     {
         var res = await _service.UpdateAsync(id, request, ct);
@@ -53,7 +54,7 @@ public class AssetsController : ControllerBase
     }
 
     [HttpPatch("{id:int}/dispose")]
-    [Authorize(Roles = "ADMIN,MANAGER")]
+    [HasPermission(Perms.Assets, PermissionAction.Update)]
     public async Task<IActionResult> Dispose(int id, CancellationToken ct)
     {
         var res = await _service.DisposeAsync(id, ct);
@@ -64,7 +65,7 @@ public class AssetsController : ControllerBase
     }
 
     [HttpDelete("{id:int}")]
-    [Authorize(Roles = "ADMIN,MANAGER")]
+    [HasPermission(Perms.Assets, PermissionAction.Delete)]
     public async Task<IActionResult> Delete(int id, CancellationToken ct)
     {
         var res = await _service.DeleteAsync(id, ct);

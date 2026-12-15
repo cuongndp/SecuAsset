@@ -1,4 +1,5 @@
-﻿using backend.Dtos.Users;
+﻿using backend.Authorization;
+using backend.Dtos.Users;
 using backend.Services.Users;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
@@ -9,7 +10,7 @@ namespace backend.Controllers
 {
     [ApiController]
     [Route("api/users")]
-    [Authorize(Roles = "ADMIN")]
+    [Authorize]
     public class UsersController : ControllerBase
     {
         private readonly IUserService _service;
@@ -19,24 +20,28 @@ namespace backend.Controllers
             _service = service;
         }
         [HttpGet]
+        [HasPermission(Perms.Users, PermissionAction.View)]
         public async Task<IActionResult> GetAll([FromQuery] UserQueryParams query, CancellationToken ct)
         {
             var res = await _service.GetAllAsync(query, ct);
             return Ok(res);
         }
         [HttpGet("{id:int}")]
+        [HasPermission(Perms.Users, PermissionAction.View)]
         public async Task<IActionResult> GetById(int id, CancellationToken ct)
         {
             var res = await _service.GetByIdAsync(id, ct);
             return res.Success ? Ok(res) : NotFound(res);
         }
         [HttpPost]
+        [HasPermission(Perms.Users, PermissionAction.Create)]
         public async Task<IActionResult> Create([FromBody] CreateUserRequest request, CancellationToken ct)
         {
             var res = await _service.CreateAsync(request, ct);
             return res.Success ? Ok(res) : BadRequest(res);
         }
         [HttpPut("{id:int}")]
+        [HasPermission(Perms.Users, PermissionAction.Update)]
         public async Task<IActionResult> Update(int id, [FromBody] UpdateUserRequest request, CancellationToken ct)
         {
             var userIdRaw = User.FindFirstValue(ClaimTypes.NameIdentifier);
@@ -50,6 +55,7 @@ namespace backend.Controllers
             return Ok(res);
         }
         [HttpPatch("{id:int}/status")]
+        [HasPermission(Perms.Users, PermissionAction.Update)]
         public async Task<IActionResult> UpdateStatus(int id, [FromBody] UpdateUserStatusRequest request, CancellationToken ct)
         {
             var userIdRaw = User.FindFirstValue(ClaimTypes.NameIdentifier);
@@ -63,6 +69,7 @@ namespace backend.Controllers
             return Ok(res);
         }
         [HttpDelete("{id:int}")]
+        [HasPermission(Perms.Users, PermissionAction.Delete)]
         public async Task<IActionResult> Delete(int id, CancellationToken ct)
         {
             var userIdRaw = User.FindFirstValue(ClaimTypes.NameIdentifier);
