@@ -1,4 +1,6 @@
 ﻿using backend.Middleware;
+using backend.Services.Assets;
+using backend.Services.Attachments;
 using backend.Services.AuditLogs;
 using backend.Services.Categories;
 using backend.Services.Dashboard;
@@ -9,6 +11,7 @@ using backend.Services.Users;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.FileProviders;
 using Microsoft.IdentityModel.Tokens;
 using SecuAsset.Api.Data;
 using SecuAsset.backend.Services.Auth;                 // ← cho IAuthService/AuthService
@@ -82,6 +85,8 @@ builder.Services.AddScoped<ILocationService, LocationService>();
 builder.Services.AddScoped<ISettingService, SettingService>();
 builder.Services.AddScoped<IAuditLogService, AuditLogService>();
 builder.Services.AddScoped<IAdminDashboardService, AdminDashboardService>();
+builder.Services.AddScoped<IAssetService, AssetService>();
+builder.Services.AddScoped<IAttachmentService, AttachmentService>();
 
 builder.Services.AddCors(o => o.AddPolicy("web", p => p
     .WithOrigins("http://localhost:8080")
@@ -90,6 +95,9 @@ builder.Services.AddCors(o => o.AddPolicy("web", p => p
     .AllowCredentials()));
 
 var app = builder.Build();
+
+var uploadsPath = Path.Combine(app.Environment.ContentRootPath, "uploads");
+Directory.CreateDirectory(uploadsPath);
 
 using (var scope = app.Services.CreateScope())
 {
@@ -105,6 +113,11 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseCors("web");               // ← khớp tên policy
+app.UseStaticFiles(new StaticFileOptions
+{
+    FileProvider = new PhysicalFileProvider(uploadsPath),
+    RequestPath = "/uploads",
+});
 app.UseAuthentication();
 app.UseMiddleware<SessionCheckMiddleware>();
 app.UseAuthorization();
