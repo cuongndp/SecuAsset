@@ -1,8 +1,11 @@
-import { useMemo, useState } from 'react';
-import { RotateCcw } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Loader2, RefreshCw, RotateCcw } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
 import { useData } from '../../hooks/useData';
 import { useToast } from '../../hooks/useToast';
+import { getAssetsApi } from '../../services/assetService';
+import { getLocationsApi } from '../../services/locationService';
+import { createReturnApi, getReturnsApi } from '../../services/returnService';
 import { PageHeader } from '../../components/common/PageHeader';
 import { DataTable } from '../../components/tables/DataTable';
 import { Badge } from '../../components/common/Badge';
@@ -16,7 +19,7 @@ import {
 } from '../../utils/formatters';
 
 export default function ManagerAssetReturns() {
-  const { currentUser } = useAuth();
+  const { currentUser, isApiSession } = useAuth();
   const { assets, users, locations, returns, returnAsset } = useData();
   const { toast } = useToast();
 
@@ -26,18 +29,74 @@ export default function ManagerAssetReturns() {
   const [locationId, setLocationId] = useState('');
   const [reason, setReason] = useState('');
 
+  const [apiAssets, setApiAssets] = useState([]);
+  const [apiLocations, setApiLocations] = useState([]);
+  const [apiReturns, setApiReturns] = useState([]);
+  const [loadingList, setLoadingList] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+
+  const loadAssetsAndLocations = useCallback(async () => {
+    if (!isApiSession) return;
+    try {
+      const [allAssets, locs] = await Promise.all([
+        getAssetsApi(),
+        getLocationsApi({ status: 'ACTIVE' }),
+      ]);
+      setApiAssets(allAssets);
+      setApiLocations(locs);
+    } catch {
+      // Bỏ qua nếu không tải được danh mục phụ trợ
+    }
+  }, [isApiSession]);
+
+  const loadApiReturns = useCallback(async () => {
+    if (!isApiSession) return;
+    setLoadingList(true);
+    try {
+      const list = await getReturnsApi(search);
+      setApiReturns(list);
+    } catch (err) {
+      toast.error(err?.message || 'Không thể tải lịch sử thu hồi từ API.');
+    } finally {
+      setLoadingList(false);
+    }
+  }, [isApiSession, search, toast]);
+
+  useEffect(() => {
+    if (!isApiSession) return undefined;
+    const timer = setTimeout(() => {
+      loadAssetsAndLocations();
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [isApiSession, loadAssetsAndLocations]);
+
+  useEffect(() => {
+    if (!isApiSession) return undefined;
+    const timer = setTimeout(() => {
+      loadApiReturns();
+    }, 200);
+    return () => clearTimeout(timer);
+  }, [isApiSession, loadApiReturns]);
+
+  const assetsList = isApiSession ? apiAssets : assets;
+  const locationsList = isApiSession ? apiLocations : locations;
+  const returnsList = isApiSession ? apiReturns : returns;
+
   const assignedAssets = useMemo(
-    () => assets.filter((a) => Boolean(a.assignedUserId) && a.status !== 'DISPOSED'),
-    [assets]
+    () =>
+      assetsList.filter(
+        (a) => (Boolean(a.assignedUserId) || a.status === 'IN_USE') && a.status !== 'DISPOSED'
+      ),
+    [assetsList]
   );
 
-  const userMap = useMemo(() => Object.fromEntries(users.map((u) => [u.id, u.fullName])), [users]);
-  const assetMap = useMemo(() => Object.fromEntries(assets.map((a) => [a.id, a])), [assets]);
+  const userMap = useMemo(() => Object.fromEntries(users.map((u) => [String(u.id), u.fullName])), [users]);
+  const assetMap = useMemo(() => Object.fromEntries(assetsList.map((a) => [String(a.id), a])), [assetsList]);
 
   const filteredAssigned = useMemo(() => {
     const kw = search.trim().toLowerCase();
     return assignedAssets.filter((a) => {
-      const holder = userMap[a.assignedUserId] || '';
+      const holder = a.assignedUserName || userMap[String(a.assignedUserId)] || '';
       return (
         !kw ||
         a.code.toLowerCase().includes(kw) ||
@@ -50,7 +109,9 @@ export default function ManagerAssetReturns() {
   const openReturnModal = (asset) => {
     setReturnTarget(asset);
     setConditionAfterReturn('IN_STOCK');
-    setLocationId(locations.find((l) => l.areaType === 'Kho lưu trữ')?.id || locations[0]?.id || '');
+    setLocationId(
+      locationsList.find((l) => l.areaType === 'Kho lưu trữ')?.id || locationsList[0]?.id || ''
+    );
     setReason(
       asset.handoverStatus === 'PENDING_RETURN'
         ? 'Thu hồi theo đề nghị trả thiết bị từ nhân viên'
@@ -58,12 +119,33 @@ export default function ManagerAssetReturns() {
     );
   };
 
-  const handleConfirmReturn = (e) => {
+  const handleConfirmReturn = async (e) => {
     e.preventDefault();
     if (!reason.trim()) {
       toast.error('Vui lòng nhập lý do thu hồi tài sản.');
       return;
     }
+
+    if (isApiSession) {
+      setSubmitting(true);
+      try {
+        await createReturnApi({
+          assetId: returnTarget.id,
+          conditionAfterReturn,
+          locationId,
+          reason: reason.trim(),
+        });
+        toast.success(`Đã thu hồi tài sản ${returnTarget.code} thành công.`);
+        setReturnTarget(null);
+        await Promise.all([loadAssetsAndLocations(), loadApiReturns()]);
+      } catch (err) {
+        toast.error(err?.message || 'Không thể thu hồi tài sản.');
+      } finally {
+        setSubmitting(false);
+      }
+      return;
+    }
+
     returnAsset(
       {
         assetId: returnTarget.id,
@@ -92,7 +174,11 @@ export default function ManagerAssetReturns() {
     {
       key: 'assignedUserId',
       label: 'Người đang giữ',
-      render: (r) => <span className="font-medium text-slate-800">{userMap[r.assignedUserId] || '—'}</span>,
+      render: (r) => (
+        <span className="font-medium text-slate-800">
+          {r.assignedUserName || userMap[String(r.assignedUserId)] || '—'}
+        </span>
+      ),
     },
     {
       key: 'assignedDate',
@@ -134,11 +220,11 @@ export default function ManagerAssetReturns() {
       key: 'assetId',
       label: 'Tài sản',
       render: (r) => {
-        const asset = assetMap[r.assetId];
+        const asset = assetMap[String(r.assetId)];
         return (
           <div>
-            <div className="font-medium text-slate-900">{asset?.name || r.assetId}</div>
-            <div className="text-xs font-mono text-slate-500">{asset?.code}</div>
+            <div className="font-medium text-slate-900">{r.assetName || asset?.name || r.assetId}</div>
+            <div className="text-xs font-mono text-slate-500">{r.assetCode || asset?.code}</div>
           </div>
         );
       },
@@ -173,6 +259,22 @@ export default function ManagerAssetReturns() {
       <PageHeader
         title="Thu hồi Tài sản"
         description="Theo dõi thiết bị đang cấp phát, tiếp nhận đề nghị trả thiết bị từ nhân viên và lưu lịch sử thu hồi về kho."
+        actions={
+          isApiSession ? (
+            <button
+              type="button"
+              onClick={() => {
+                loadAssetsAndLocations();
+                loadApiReturns();
+              }}
+              disabled={loadingList}
+              className="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-sm font-medium cursor-pointer disabled:opacity-50"
+            >
+              <RefreshCw className={`w-4 h-4 ${loadingList ? 'animate-spin' : ''}`} />
+              Làm mới
+            </button>
+          ) : null
+        }
       />
 
       <div className="space-y-3">
@@ -182,6 +284,7 @@ export default function ManagerAssetReturns() {
         <DataTable
           columns={assignedColumns}
           data={filteredAssigned}
+          loading={isApiSession && loadingList}
           searchValue={search}
           onSearchChange={setSearch}
           searchPlaceholder="Tìm theo mã tài sản, tên thiết bị, người đang giữ..."
@@ -190,14 +293,18 @@ export default function ManagerAssetReturns() {
 
       <div className="space-y-3">
         <h3 className="text-sm font-bold uppercase tracking-wide text-slate-600">
-          2. Lịch sử thu hồi tài sản ({returns.length})
+          2. Lịch sử thu hồi tài sản ({returnsList.length})
         </h3>
-        <DataTable columns={historyColumns} data={returns} />
+        <DataTable
+          columns={historyColumns}
+          data={returnsList}
+          loading={isApiSession && loadingList}
+        />
       </div>
 
       <Modal
         isOpen={Boolean(returnTarget)}
-        onClose={() => setReturnTarget(null)}
+        onClose={() => !submitting && setReturnTarget(null)}
         title={`Thu hồi tài sản ${returnTarget?.code || ''}`}
         subtitle={returnTarget?.name}
         footer={
@@ -205,15 +312,18 @@ export default function ManagerAssetReturns() {
             <button
               type="button"
               onClick={() => setReturnTarget(null)}
-              className="px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-lg cursor-pointer"
+              disabled={submitting}
+              className="px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-lg cursor-pointer disabled:opacity-50"
             >
               Hủy
             </button>
             <button
               type="submit"
               form="return-form"
-              className="px-4 py-2 text-sm font-medium text-white bg-blue-700 hover:bg-blue-800 rounded-lg cursor-pointer"
+              disabled={submitting}
+              className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-blue-700 hover:bg-blue-800 rounded-lg cursor-pointer disabled:opacity-50"
             >
+              {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
               Xác nhận thu hồi
             </button>
           </>
@@ -239,7 +349,7 @@ export default function ManagerAssetReturns() {
               onChange={(e) => setLocationId(e.target.value)}
               className={inputClassName()}
             >
-              {locations.map((l) => (
+              {locationsList.map((l) => (
                 <option key={l.id} value={l.id}>
                   {l.name}
                 </option>
