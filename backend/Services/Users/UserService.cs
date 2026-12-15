@@ -224,6 +224,7 @@ namespace backend.Services.Users
                 return ApiResponse<UserDto>.Fail("Không thể tự hạ quyền tài khoản Admin đang đăng nhập", "SELF_ACTION");
 
             var wasActive = entity.IsActive;
+            var roleChanged = entity.RoleId != role.RoleId;
 
             entity.RoleId = role.RoleId;
             entity.DepartmentId = request.DepartmentId;
@@ -237,6 +238,8 @@ namespace backend.Services.Users
 
             if (wasActive && !newIsActive)
                 await RevokeAllSessionsAsync(id, "Tài khoản bị khóa", ct);
+            else if (roleChanged)
+                await RevokeAllSessionsAsync(id, "Vai trò tài khoản đã thay đổi", ct);
 
             await _db.SaveChangesAsync(ct);
 

@@ -1,5 +1,7 @@
-﻿using backend.Middleware;
+﻿using backend.Authorization;
+using backend.Middleware;
 using backend.Services.Assets;
+using backend.Services.Assignments;
 using backend.Services.Attachments;
 using backend.Services.AuditLogs;
 using backend.Services.Categories;
@@ -76,6 +78,7 @@ builder.Services.AddAuthorization(o =>
         .Build();
 });
 
+builder.Services.AddScoped<IPermissionCacheService, PermissionCacheService>();
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<ITokenServices, TokenServices>();
 builder.Services.AddScoped<IDepartmentService, DepartmentService>();
@@ -86,6 +89,7 @@ builder.Services.AddScoped<ISettingService, SettingService>();
 builder.Services.AddScoped<IAuditLogService, AuditLogService>();
 builder.Services.AddScoped<IAdminDashboardService, AdminDashboardService>();
 builder.Services.AddScoped<IAssetService, AssetService>();
+builder.Services.AddScoped<IAssignmentService, AssignmentService>();
 builder.Services.AddScoped<IAttachmentService, AttachmentService>();
 
 builder.Services.AddCors(o => o.AddPolicy("web", p => p
@@ -104,6 +108,9 @@ using (var scope = app.Services.CreateScope())
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
     db.Database.Migrate();
     await DbInitializer.SeedAsync(db);
+
+    var permCache = scope.ServiceProvider.GetRequiredService<IPermissionCacheService>();
+    await permCache.InvalidateAllRolesAsync();
 }
 
 if (app.Environment.IsDevelopment())

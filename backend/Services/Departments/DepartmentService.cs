@@ -206,8 +206,9 @@ public class DepartmentService : IDepartmentService
                 FullName = u.FullName,
                 Email = u.Email,
                 Position = u.Position,
+                DepartmentId = u.DepartmentId,
                 Role = u.Role.RoleCode,
-                // Điền Status giống hệt cách bạn đang map ở GetMembersAsync (vd: u.IsActive)
+                Status = u.IsActive ? "ACTIVE" : "LOCKED",
             })
             .ToListAsync(ct);
 
