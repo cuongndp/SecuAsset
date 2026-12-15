@@ -1,4 +1,5 @@
-﻿using backend.Dtos.Auth;
+﻿using backend.Authorization;
+using backend.Dtos.Auth;
 using backend.Dtos.Common;
 using backend.Services.AuditLogs;
 using Microsoft.EntityFrameworkCore;
@@ -20,18 +21,21 @@ public class AuthService : IAuthService
     private readonly AppDbContext _context;
     private readonly ITokenServices _tokens;
     private readonly IConnectionMultiplexer _redis;
+    private readonly IPermissionCacheService _permCache;
     private readonly IAuditLogService _audit;
     private readonly ILogger<AuthService> _logger;
 
     public AuthService(AppDbContext context,
                        ITokenServices tokens,
                        IConnectionMultiplexer redis,
+                       IPermissionCacheService permCache,
                        IAuditLogService audit,
                        ILogger<AuthService> logger)
     {
         _context = context;
         _tokens = tokens;
         _redis = redis;
+        _permCache = permCache;
         _audit = audit;
         _logger = logger;
     }
@@ -376,7 +380,7 @@ public class AuthService : IAuthService
 
     private async Task<UserInfoDto> BuildUserInfoAsync(User user, CancellationToken ct)
     {
-        var permissions = await GetPermissionsForRoleAsync(user.RoleId, ct);
+        var permissions = await _permCache.GetPermissionsByRoleCodeAsync(user.Role.RoleCode, ct);
 
         return new UserInfoDto
         {
@@ -393,24 +397,5 @@ public class AuthService : IAuthService
             DepartmentName = user.Department?.DepartmentName,
             Permissions = permissions
         };
-    }
-
-    private async Task<List<string>> GetPermissionsForRoleAsync(int roleId, CancellationToken ct)
-    {
-        var rolePerms = await _context.RolePermissions
-            .Include(rp => rp.Permission)
-            .Where(rp => rp.RoleId == roleId)
-            .ToListAsync(ct);
-
-        var result = new List<string>();
-        foreach (var rp in rolePerms)
-        {
-            var code = rp.Permission.PermissionCode;
-            if (rp.CanView) result.Add($"{code}.view");
-            if (rp.CanCreate) result.Add($"{code}.create");
-            if (rp.CanUpdate) result.Add($"{code}.update");
-            if (rp.CanDelete) result.Add($"{code}.delete");
-        }
-        return result;
     }
 }

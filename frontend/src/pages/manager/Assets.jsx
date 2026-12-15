@@ -1,9 +1,18 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Eye, PackagePlus, Pencil, Plus, QrCode, Trash2 } from 'lucide-react';
+import { Eye, PackagePlus, Pencil, Plus, QrCode, RefreshCw, Trash2 } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
 import { useData } from '../../hooks/useData';
 import { useToast } from '../../hooks/useToast';
+import {
+  createAssetApi,
+  deleteAssetApi,
+  getAssetQrCodeApi,
+  getAssetsApi,
+  updateAssetApi,
+} from '../../services/assetService';
+import { getCategoriesApi } from '../../services/categoryService';
+import { getLocationsApi } from '../../services/locationService';
 import { PageHeader } from '../../components/common/PageHeader';
 import { DataTable } from '../../components/tables/DataTable';
 import { Badge } from '../../components/common/Badge';
@@ -14,7 +23,7 @@ import { AssetFormModal } from '../../components/forms/AssetFormModal';
 import { ASSET_STATUS_META, formatCurrencyVND, formatDateVN } from '../../utils/formatters';
 
 export default function ManagerAssets() {
-  const { currentUser } = useAuth();
+  const { currentUser, isApiSession } = useAuth();
   const { assets, categories, locations, users, createAsset, updateAsset, deleteAsset } = useData();
   const { toast } = useToast();
   const navigate = useNavigate();
@@ -25,17 +34,75 @@ export default function ManagerAssets() {
   const [locationFilter, setLocationFilter] = useState('ALL');
   const [statusFilter, setStatusFilter] = useState('ALL');
 
+  const [apiAssets, setApiAssets] = useState([]);
+  const [apiCategories, setApiCategories] = useState([]);
+  const [apiLocations, setApiLocations] = useState([]);
+  const [loadingList, setLoadingList] = useState(false);
+
   const [formOpen, setFormOpen] = useState(false);
   const [formModeTitle, setFormModeTitle] = useState('');
   const [editingAsset, setEditingAsset] = useState(null);
   const [qrAsset, setQrAsset] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
 
-  const categoryMap = useMemo(() => Object.fromEntries(categories.map((c) => [c.id, c.name])), [categories]);
-  const locationMap = useMemo(() => Object.fromEntries(locations.map((l) => [l.id, l.name])), [locations]);
-  const userMap = useMemo(() => Object.fromEntries(users.map((u) => [u.id, u.fullName])), [users]);
+  useEffect(() => {
+    if (!isApiSession) return undefined;
+    let active = true;
+    Promise.all([getCategoriesApi({ status: 'ACTIVE' }), getLocationsApi({ status: 'ACTIVE' })])
+      .then(([cats, locs]) => {
+        if (!active) return;
+        setApiCategories(cats);
+        setApiLocations(locs);
+      })
+      .catch(() => {
+        // Bỏ qua nếu không tải được danh mục/vị trí lọc
+      });
+    return () => {
+      active = false;
+    };
+  }, [isApiSession]);
+
+  const loadApiAssets = useCallback(async () => {
+    if (!isApiSession) return;
+    setLoadingList(true);
+    try {
+      const list = await getAssetsApi({
+        search,
+        categoryId: categoryFilter,
+        locationId: locationFilter,
+        status: statusFilter,
+      });
+      setApiAssets(list);
+    } catch (err) {
+      toast.error(err?.message || 'Không thể tải danh sách tài sản từ API.');
+    } finally {
+      setLoadingList(false);
+    }
+  }, [isApiSession, search, categoryFilter, locationFilter, statusFilter, toast]);
+
+  useEffect(() => {
+    if (!isApiSession) return undefined;
+    const timer = setTimeout(() => {
+      loadApiAssets();
+    }, 200);
+    return () => clearTimeout(timer);
+  }, [isApiSession, loadApiAssets]);
+
+  const categoriesList = isApiSession ? apiCategories : categories;
+  const locationsList = isApiSession ? apiLocations : locations;
+
+  const categoryMap = useMemo(
+    () => Object.fromEntries(categoriesList.map((c) => [String(c.id), c.name])),
+    [categoriesList]
+  );
+  const locationMap = useMemo(
+    () => Object.fromEntries(locationsList.map((l) => [String(l.id), l.name])),
+    [locationsList]
+  );
+  const userMap = useMemo(() => Object.fromEntries(users.map((u) => [String(u.id), u.fullName])), [users]);
 
   const filteredAssets = useMemo(() => {
+    if (isApiSession) return apiAssets;
     const kw = search.trim().toLowerCase();
     return assets.filter((a) => {
       const matchSearch =
@@ -44,12 +111,12 @@ export default function ManagerAssets() {
         a.name.toLowerCase().includes(kw) ||
         a.serialNumber.toLowerCase().includes(kw) ||
         a.brand.toLowerCase().includes(kw);
-      const matchCat = categoryFilter === 'ALL' || a.categoryId === categoryFilter;
-      const matchLoc = locationFilter === 'ALL' || a.locationId === locationFilter;
+      const matchCat = categoryFilter === 'ALL' || String(a.categoryId) === String(categoryFilter);
+      const matchLoc = locationFilter === 'ALL' || String(a.locationId) === String(locationFilter);
       const matchStatus = statusFilter === 'ALL' || a.status === statusFilter;
       return matchSearch && matchCat && matchLoc && matchStatus;
     });
-  }, [assets, search, categoryFilter, locationFilter, statusFilter]);
+  }, [isApiSession, apiAssets, assets, search, categoryFilter, locationFilter, statusFilter]);
 
   const openCreate = (isReceive = false) => {
     setEditingAsset(null);
@@ -63,7 +130,30 @@ export default function ManagerAssets() {
     setFormOpen(true);
   };
 
-  const handleSaveAsset = (payload) => {
+  const openQrPreview = async (asset) => {
+    setQrAsset(asset);
+    if (!isApiSession) return;
+    try {
+      const qr = await getAssetQrCodeApi(asset.id);
+      setQrAsset((prev) => (prev && prev.id === asset.id ? { ...prev, qrValue: qr.qrValue } : prev));
+    } catch {
+      // Giữ giá trị QR suy diễn từ asset nếu không tải riêng được
+    }
+  };
+
+  const handleSaveAsset = async (payload) => {
+    if (isApiSession) {
+      if (editingAsset) {
+        await updateAssetApi(editingAsset.id, payload);
+        toast.success(`Đã cập nhật thông tin tài sản ${payload.code}.`);
+      } else {
+        await createAssetApi(payload);
+        toast.success(`Đã tiếp nhận tài sản ${payload.code} vào hệ thống.`);
+      }
+      await loadApiAssets();
+      return;
+    }
+
     if (editingAsset) {
       updateAsset(editingAsset.id, payload, currentUser);
       toast.success(`Đã cập nhật thông tin tài sản ${payload.code}.`);
@@ -71,6 +161,22 @@ export default function ManagerAssets() {
       createAsset(payload, currentUser);
       toast.success(`Đã tiếp nhận tài sản ${payload.code} vào hệ thống.`);
     }
+  };
+
+  const handleDeleteAsset = async () => {
+    if (!deleteTarget) return;
+    if (isApiSession) {
+      try {
+        await deleteAssetApi(deleteTarget.id);
+        toast.success(`Đã xóa tài sản ${deleteTarget.code}.`);
+        await loadApiAssets();
+      } catch (err) {
+        toast.error(err?.message || 'Không thể xóa tài sản.');
+      }
+      return;
+    }
+    deleteAsset(deleteTarget.id, currentUser);
+    toast.success(`Đã xóa tài sản ${deleteTarget.code}.`);
   };
 
   const columns = [
@@ -96,7 +202,7 @@ export default function ManagerAssets() {
             <div className="flex items-center gap-2 text-xs text-slate-500 mt-0.5">
               <span className="font-mono font-semibold text-blue-700">{row.code}</span>
               <span>•</span>
-              <span>{row.brand}</span>
+              <span>{row.brand || '—'}</span>
             </div>
           </div>
         </div>
@@ -106,17 +212,25 @@ export default function ManagerAssets() {
       key: 'categoryId',
       label: 'Danh mục',
       sortable: true,
-      sortValue: (r) => categoryMap[r.categoryId] || '',
-      render: (r) => <span className="text-xs font-medium text-slate-700">{categoryMap[r.categoryId] || '—'}</span>,
+      sortValue: (r) => r.categoryName || categoryMap[String(r.categoryId)] || '',
+      render: (r) => (
+        <span className="text-xs font-medium text-slate-700">
+          {r.categoryName || categoryMap[String(r.categoryId)] || '—'}
+        </span>
+      ),
     },
     {
       key: 'locationId',
       label: 'Vị trí & Người giữ',
       render: (r) => (
         <div>
-          <div className="text-xs font-medium text-slate-800">{locationMap[r.locationId] || '—'}</div>
+          <div className="text-xs font-medium text-slate-800">
+            {r.locationName || locationMap[String(r.locationId)] || '—'}
+          </div>
           <div className="text-[11px] text-slate-500">
-            {r.assignedUserId ? `Đang giữ: ${userMap[r.assignedUserId] || r.assignedUserId}` : 'Chưa bàn giao'}
+            {r.assignedUserName || r.assignedUserId
+              ? `Đang giữ: ${r.assignedUserName || userMap[String(r.assignedUserId)] || r.assignedUserId}`
+              : 'Chưa bàn giao'}
           </div>
         </div>
       ),
@@ -154,7 +268,7 @@ export default function ManagerAssets() {
         <div className="inline-flex items-center gap-1">
           <button
             type="button"
-            onClick={() => setQrAsset(r)}
+            onClick={() => openQrPreview(r)}
             className="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 cursor-pointer"
             title="Xem mã QR"
           >
@@ -196,6 +310,17 @@ export default function ManagerAssets() {
         description="Quản lý toàn bộ hồ sơ thiết bị, tiếp nhận tài sản mới, tra cứu mã QR và theo dõi tình trạng sử dụng."
         actions={
           <>
+            {isApiSession && (
+              <button
+                type="button"
+                onClick={loadApiAssets}
+                disabled={loadingList}
+                className="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-sm font-medium cursor-pointer disabled:opacity-50"
+              >
+                <RefreshCw className={`w-4 h-4 ${loadingList ? 'animate-spin' : ''}`} />
+                Làm mới
+              </button>
+            )}
             <button
               type="button"
               onClick={() => openCreate(true)}
@@ -219,6 +344,7 @@ export default function ManagerAssets() {
       <DataTable
         columns={columns}
         data={filteredAssets}
+        loading={isApiSession && loadingList}
         searchValue={search}
         onSearchChange={setSearch}
         searchPlaceholder="Tìm theo mã, tên tài sản, serial, hãng..."
@@ -230,7 +356,7 @@ export default function ManagerAssets() {
               className="px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg outline-none"
             >
               <option value="ALL">Tất cả danh mục</option>
-              {categories.map((c) => (
+              {categoriesList.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}
                 </option>
@@ -242,7 +368,7 @@ export default function ManagerAssets() {
               className="px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg outline-none"
             >
               <option value="ALL">Tất cả vị trí</option>
-              {locations.map((l) => (
+              {locationsList.map((l) => (
                 <option key={l.id} value={l.id}>
                   {l.name}
                 </option>
@@ -270,9 +396,9 @@ export default function ManagerAssets() {
           onClose={() => setFormOpen(false)}
           onSubmit={handleSaveAsset}
           initialAsset={editingAsset}
-          categories={categories}
-          locations={locations}
-          existingCodes={assets.map((a) => a.code)}
+          categories={categoriesList}
+          locations={locationsList}
+          existingCodes={(isApiSession ? apiAssets : assets).map((a) => a.code)}
           modeTitle={formModeTitle}
         />
       )}
@@ -288,16 +414,16 @@ export default function ManagerAssets() {
         {qrAsset && (
           <div className="flex flex-col items-center text-center space-y-4">
             <QRCodeDisplay
-              value={`SECUAM|${qrAsset.code}|${qrAsset.serialNumber}`}
+              value={qrAsset.qrValue || `SECUAM|${qrAsset.code}|${qrAsset.serialNumber || qrAsset.code}`}
               size={180}
               label={qrAsset.code}
             />
             <div className="text-xs text-slate-600 space-y-1">
               <div>
-                <strong>Serial:</strong> {qrAsset.serialNumber}
+                <strong>Serial:</strong> {qrAsset.serialNumber || '—'}
               </div>
               <div>
-                <strong>Vị trí:</strong> {locationMap[qrAsset.locationId] || '—'}
+                <strong>Vị trí:</strong> {qrAsset.locationName || locationMap[String(qrAsset.locationId)] || '—'}
               </div>
             </div>
             <button
@@ -314,12 +440,7 @@ export default function ManagerAssets() {
       <ConfirmDialog
         isOpen={Boolean(deleteTarget)}
         onClose={() => setDeleteTarget(null)}
-        onConfirm={() => {
-          if (deleteTarget) {
-            deleteAsset(deleteTarget.id, currentUser);
-            toast.success(`Đã xóa tài sản ${deleteTarget.code}.`);
-          }
-        }}
+        onConfirm={handleDeleteAsset}
         title="Xác nhận xóa tài sản"
         message={`Bạn có chắc muốn xóa tài sản "${deleteTarget?.name}" (${deleteTarget?.code})?`}
       />

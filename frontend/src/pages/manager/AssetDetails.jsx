@@ -1,13 +1,17 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, Ban, Calendar, MapPin, Pencil, ShieldCheck, User } from 'lucide-react';
+import { ArrowLeft, Ban, Calendar, MapPin, Pencil, RefreshCw, ShieldCheck, User } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
 import { useData } from '../../hooks/useData';
 import { useToast } from '../../hooks/useToast';
+import { disposeAssetApi, getAssetByIdApi, updateAssetApi } from '../../services/assetService';
+import { getCategoriesApi } from '../../services/categoryService';
+import { getLocationsApi } from '../../services/locationService';
 import { PageHeader } from '../../components/common/PageHeader';
 import { Badge } from '../../components/common/Badge';
 import { QRCodeDisplay } from '../../components/common/QRCodeDisplay';
 import { EmptyState } from '../../components/common/EmptyState';
+import { LoadingState } from '../../components/common/LoadingState';
 import { AssetFormModal } from '../../components/forms/AssetFormModal';
 import { ConfirmDialog } from '../../components/common/ConfirmDialog';
 import {
@@ -20,18 +24,73 @@ import {
 export default function ManagerAssetDetails() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { currentUser } = useAuth();
+  const { currentUser, isApiSession } = useAuth();
   const { assets, categories, locations, departments, users, updateAsset } = useData();
   const { toast } = useToast();
+
+  const [apiAsset, setApiAsset] = useState(null);
+  const [apiCategories, setApiCategories] = useState([]);
+  const [apiLocations, setApiLocations] = useState([]);
+  const [loading, setLoading] = useState(false);
 
   const [editOpen, setEditOpen] = useState(false);
   const [disposeConfirm, setDisposeConfirm] = useState(false);
 
-  const asset = useMemo(() => assets.find((a) => a.id === id), [assets, id]);
-  const category = categories.find((c) => c.id === asset?.categoryId);
-  const location = locations.find((l) => l.id === asset?.locationId);
-  const department = departments.find((d) => d.id === asset?.departmentId);
-  const assignee = users.find((u) => u.id === asset?.assignedUserId);
+  const loadAssetDetail = useCallback(async () => {
+    if (!isApiSession || !id) return;
+    setLoading(true);
+    try {
+      const detail = await getAssetByIdApi(id);
+      setApiAsset(detail);
+    } catch {
+      setApiAsset(null);
+    } finally {
+      setLoading(false);
+    }
+  }, [isApiSession, id]);
+
+  useEffect(() => {
+    if (!isApiSession) return undefined;
+    const timer = setTimeout(() => {
+      loadAssetDetail();
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [isApiSession, loadAssetDetail]);
+
+  useEffect(() => {
+    if (!isApiSession) return undefined;
+    let active = true;
+    Promise.all([getCategoriesApi({ status: 'ACTIVE' }), getLocationsApi({ status: 'ACTIVE' })])
+      .then(([cats, locs]) => {
+        if (!active) return;
+        setApiCategories(cats);
+        setApiLocations(locs);
+      })
+      .catch(() => {
+        // Bỏ qua nếu không tải được danh mục/vị trí
+      });
+    return () => {
+      active = false;
+    };
+  }, [isApiSession]);
+
+  const offlineAsset = useMemo(
+    () => assets.find((a) => String(a.id) === String(id)),
+    [assets, id]
+  );
+  const asset = isApiSession ? apiAsset : offlineAsset;
+
+  const categoriesList = isApiSession ? apiCategories : categories;
+  const locationsList = isApiSession ? apiLocations : locations;
+
+  const category = categoriesList.find((c) => String(c.id) === String(asset?.categoryId));
+  const location = locationsList.find((l) => String(l.id) === String(asset?.locationId));
+  const department = departments.find((d) => String(d.id) === String(asset?.departmentId));
+  const assignee = users.find((u) => String(u.id) === String(asset?.assignedUserId));
+
+  if (isApiSession && loading && !apiAsset) {
+    return <LoadingState message="Đang tải thông tin chi tiết tài sản..." />;
+  }
 
   if (!asset) {
     return (
@@ -55,6 +114,11 @@ export default function ManagerAssetDetails() {
 
   const statusMeta = ASSET_STATUS_META[asset.status] || ASSET_STATUS_META.IN_STOCK;
   const handoverMeta = asset.handoverStatus ? HANDOVER_STATUS_META[asset.handoverStatus] : null;
+  const categoryLabel = asset.categoryName || category?.name || '—';
+  const locationLabel = asset.locationName || location?.name || '—';
+  const departmentLabel = asset.departmentName || department?.name || '—';
+  const assigneeName = asset.assignedUserName || assignee?.fullName || '';
+  const qrValue = asset.qrValue || `SECUAM|${asset.code}|${asset.serialNumber || asset.code}`;
 
   return (
     <div className="space-y-6">
@@ -63,6 +127,17 @@ export default function ManagerAssetDetails() {
         description="Hồ sơ kỹ thuật chi tiết, mã QR định danh và lịch sử vòng đời thiết bị."
         actions={
           <>
+            {isApiSession && (
+              <button
+                type="button"
+                onClick={loadAssetDetail}
+                disabled={loading}
+                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-sm font-medium cursor-pointer disabled:opacity-50"
+              >
+                <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+                Làm mới
+              </button>
+            )}
             <button
               type="button"
               onClick={() => navigate('/manager/assets')}
@@ -114,7 +189,7 @@ export default function ManagerAssetDetails() {
           <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs flex flex-col items-center text-center">
             <h3 className="text-sm font-bold text-slate-900 mb-3">Mã QR Định danh Thiết bị</h3>
             <QRCodeDisplay
-              value={`SECUAM|${asset.code}|${asset.serialNumber}`}
+              value={qrValue}
               size={156}
               label={asset.code}
             />
@@ -132,17 +207,17 @@ export default function ManagerAssetDetails() {
             </h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
               <InfoRow label="Mã tài sản" value={asset.code} mono />
-              <InfoRow label="Danh mục" value={category?.name || '—'} />
-              <InfoRow label="Thương hiệu" value={asset.brand} />
+              <InfoRow label="Danh mục" value={categoryLabel} />
+              <InfoRow label="Thương hiệu" value={asset.brand || '—'} />
               <InfoRow label="Model" value={asset.model || '—'} />
-              <InfoRow label="Serial Number" value={asset.serialNumber} mono />
+              <InfoRow label="Serial Number" value={asset.serialNumber || '—'} mono />
               <InfoRow label="Giá trị tài sản" value={formatCurrencyVND(asset.value)} strong />
               <InfoRow label="Ngày mua / tiếp nhận" value={formatDateVN(asset.purchaseDate)} icon={Calendar} />
               <InfoRow label="Thời hạn bảo hành" value={formatDateVN(asset.warrantyExpiry)} icon={ShieldCheck} />
-              <InfoRow label="Vị trí hiện tại" value={location?.name || '—'} icon={MapPin} />
+              <InfoRow label="Vị trí hiện tại" value={locationLabel} icon={MapPin} />
               <InfoRow
                 label="Người đang sử dụng"
-                value={assignee ? `${assignee.fullName} (${department?.name || '—'})` : 'Chưa bàn giao (Trong kho)'}
+                value={assigneeName ? `${assigneeName} (${departmentLabel})` : 'Chưa bàn giao (Trong kho)'}
                 icon={User}
               />
             </div>
@@ -153,18 +228,22 @@ export default function ManagerAssetDetails() {
               Lịch sử vòng đời tài sản
             </h3>
             <div className="space-y-4">
-              {(asset.history || []).map((item) => (
-                <div key={item.id} className="flex items-start gap-3">
-                  <div className="w-2.5 h-2.5 rounded-full bg-blue-600 mt-1.5 shrink-0" />
-                  <div className="flex-1 pb-3 border-b border-slate-100 last:border-none">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-xs font-bold text-slate-800">{item.note}</span>
-                      <span className="text-[11px] font-mono text-slate-400">{formatDateVN(item.date)}</span>
+              {(asset.history || []).length === 0 ? (
+                <div className="text-sm text-slate-500">Chưa có bản ghi lịch sử nào.</div>
+              ) : (
+                (asset.history || []).map((item) => (
+                  <div key={item.id} className="flex items-start gap-3">
+                    <div className="w-2.5 h-2.5 rounded-full bg-blue-600 mt-1.5 shrink-0" />
+                    <div className="flex-1 pb-3 border-b border-slate-100 last:border-none">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-xs font-bold text-slate-800">{item.note}</span>
+                        <span className="text-[11px] font-mono text-slate-400">{formatDateVN(item.date)}</span>
+                      </div>
+                      <div className="text-xs text-slate-500 mt-0.5">Thực hiện bởi: {item.actor}</div>
                     </div>
-                    <div className="text-xs text-slate-500 mt-0.5">Thực hiện bởi: {item.actor}</div>
                   </div>
-                </div>
-              ))}
+                ))
+              )}
             </div>
           </div>
         </div>
@@ -175,9 +254,15 @@ export default function ManagerAssetDetails() {
           isOpen={editOpen}
           onClose={() => setEditOpen(false)}
           initialAsset={asset}
-          categories={categories}
-          locations={locations}
-          onSubmit={(payload) => {
+          categories={categoriesList}
+          locations={locationsList}
+          onSubmit={async (payload) => {
+            if (isApiSession) {
+              const updated = await updateAssetApi(asset.id, payload);
+              setApiAsset(updated);
+              toast.success(`Đã cập nhật tài sản ${payload.code}.`);
+              return;
+            }
             updateAsset(asset.id, payload, currentUser);
             toast.success(`Đã cập nhật tài sản ${payload.code}.`);
           }}
@@ -187,7 +272,17 @@ export default function ManagerAssetDetails() {
       <ConfirmDialog
         isOpen={disposeConfirm}
         onClose={() => setDisposeConfirm(false)}
-        onConfirm={() => {
+        onConfirm={async () => {
+          if (isApiSession) {
+            try {
+              const updated = await disposeAssetApi(asset.id);
+              setApiAsset(updated);
+              toast.warning(`Đã chuyển trạng thái ${asset.code} sang Đã thanh lý / Ngừng sử dụng.`);
+            } catch (err) {
+              toast.error(err?.message || 'Không thể thanh lý tài sản.');
+            }
+            return;
+          }
           updateAsset(
             asset.id,
             { status: 'DISPOSED', assignedUserId: null, departmentId: null, handoverStatus: null },

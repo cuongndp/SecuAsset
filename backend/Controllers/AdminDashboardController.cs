@@ -1,3 +1,4 @@
+using backend.Authorization;
 using backend.Services.Dashboard;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -6,7 +7,7 @@ namespace backend.Controllers;
 
 [ApiController]
 [Route("api/admin/dashboard")]
-[Authorize(Roles = "ADMIN")]
+[Authorize]
 public class AdminDashboardController : ControllerBase
 {
     private readonly IAdminDashboardService _service;
@@ -17,6 +18,7 @@ public class AdminDashboardController : ControllerBase
     }
 
     [HttpGet]
+    [HasPermission(Perms.AdminDashboard, PermissionAction.View)]
     public async Task<IActionResult> Get(CancellationToken ct)
     {
         var res = await _service.GetAsync(ct);

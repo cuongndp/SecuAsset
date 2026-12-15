@@ -65,20 +65,24 @@ export const ASSET_ILLUSTRATIONS = {
   ),
 };
 
-export function getAssetImageByCategory(categoryId) {
-  switch (categoryId) {
-    case 'CAT-CAM':
-      return ASSET_ILLUSTRATIONS.CAMERA;
-    case 'CAT-FIRE':
-      return ASSET_ILLUSTRATIONS.FIRE;
-    case 'CAT-ACS':
-      return ASSET_ILLUSTRATIONS.ACCESS;
-    case 'CAT-NVR':
-      return ASSET_ILLUSTRATIONS.SERVER;
-    case 'CAT-INT':
-      return ASSET_ILLUSTRATIONS.SENSOR;
-    case 'CAT-NET':
-    default:
-      return ASSET_ILLUSTRATIONS.NETWORK;
+export function getAssetImageByCategory(categoryIdOrCode, categoryName = '') {
+  const code = String(categoryIdOrCode || '').toUpperCase();
+  const name = String(categoryName || '').toLowerCase();
+
+  if (code === 'CAT-CAM' || code.includes('CAM') || name.includes('camera') || name.includes('cctv')) {
+    return ASSET_ILLUSTRATIONS.CAMERA;
   }
+  if (code === 'CAT-FIRE' || code.includes('FIRE') || name.includes('cháy') || name.includes('báo cháy')) {
+    return ASSET_ILLUSTRATIONS.FIRE;
+  }
+  if (code === 'CAT-ACS' || code.includes('ACS') || name.includes('kiểm soát') || name.includes('thẻ từ')) {
+    return ASSET_ILLUSTRATIONS.ACCESS;
+  }
+  if (code === 'CAT-NVR' || code.includes('NVR') || name.includes('đầu ghi') || name.includes('server')) {
+    return ASSET_ILLUSTRATIONS.SERVER;
+  }
+  if (code === 'CAT-INT' || code.includes('INT') || name.includes('cảm biến') || name.includes('đột nhập')) {
+    return ASSET_ILLUSTRATIONS.SENSOR;
+  }
+  return ASSET_ILLUSTRATIONS.NETWORK;
 }

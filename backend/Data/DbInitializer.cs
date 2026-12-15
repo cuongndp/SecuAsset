@@ -44,9 +44,17 @@ public static class DbInitializer
         var desiredPerms = new[]
         {
             new Permission { PermissionCode = Perms.Users, PermissionName = "Quản lý người dùng", ModuleName = "Users" },
-            new Permission { PermissionCode = Perms.Assets, PermissionName = "Quản lý tài sản", ModuleName = "Assets" },
+            new Permission { PermissionCode = Perms.Departments, PermissionName = "Quản lý phòng ban", ModuleName = "Departments" },
+            new Permission { PermissionCode = Perms.Categories, PermissionName = "Quản lý danh mục tài sản", ModuleName = "Categories" },
+            new Permission { PermissionCode = Perms.Locations, PermissionName = "Quản lý vị trí lưu trữ", ModuleName = "Locations" },
+            new Permission { PermissionCode = Perms.Assets, PermissionName = "Quản lý tài sản & luân chuyển", ModuleName = "Assets" },
             new Permission { PermissionCode = Perms.Maintenance, PermissionName = "Bảo trì & Sửa chữa", ModuleName = "Maintenance" },
             new Permission { PermissionCode = Perms.Reports, PermissionName = "Báo cáo & Kiểm kê", ModuleName = "Reports" },
+            new Permission { PermissionCode = Perms.AuditLogs, PermissionName = "Nhật ký hệ thống", ModuleName = "AuditLogs" },
+            new Permission { PermissionCode = Perms.Settings, PermissionName = "Cấu hình hệ thống", ModuleName = "Settings" },
+            new Permission { PermissionCode = Perms.AdminDashboard, PermissionName = "Tổng quan Quản trị (Admin)", ModuleName = "Dashboard" },
+            new Permission { PermissionCode = Perms.ManagerDashboard, PermissionName = "Tổng quan Quản lý tài sản", ModuleName = "Dashboard" },
+            new Permission { PermissionCode = Perms.EmployeeAssets, PermissionName = "Tài sản cá nhân (Employee)", ModuleName = "Employee" },
         };
 
         var existingPerms = await db.Permissions.ToListAsync(ct);
@@ -61,49 +69,95 @@ public static class DbInitializer
             existingPerms.AddRange(addedPerms);
         }
 
-        var adminRole = await db.Roles.FirstOrDefaultAsync(r => r.RoleCode == "ADMIN" && !r.IsDeleted, ct);
-        var managerRole = await db.Roles.FirstOrDefaultAsync(r => r.RoleCode == "MANAGER" && !r.IsDeleted, ct);
+        var roles = await db.Roles
+            .Where(r => !r.IsDeleted)
+            .ToListAsync(ct);
+        var roleByCode = roles.ToDictionary(r => r.RoleCode, r => r, StringComparer.OrdinalIgnoreCase);
+
         var existingLinks = await db.RolePermissions.ToListAsync(ct);
+        var linkMap = existingLinks.ToDictionary(rp => (rp.RoleId, rp.PermissionId));
 
-        var newLinks = new List<RolePermission>();
-
-        foreach (var perm in existingPerms)
+        // Ma trận quyền chuẩn theo từng vai trò (View, Create, Update, Delete)
+        var matrix = new Dictionary<(string RoleCode, string PermCode), (bool V, bool C, bool U, bool D)>
         {
-            if (adminRole is not null &&
-                !existingLinks.Any(rp => rp.RoleId == adminRole.RoleId && rp.PermissionId == perm.PermissionId))
-            {
-                newLinks.Add(new RolePermission
-                {
-                    RoleId = adminRole.RoleId,
-                    PermissionId = perm.PermissionId,
-                    CanView = true,
-                    CanCreate = true,
-                    CanUpdate = true,
-                    CanDelete = true,
-                });
-            }
+            // ADMIN: toàn quyền hệ thống & quản lý tài sản, không dùng cổng tự phục vụ của Employee
+            [("ADMIN", Perms.Users)] = (true, true, true, true),
+            [("ADMIN", Perms.Departments)] = (true, true, true, true),
+            [("ADMIN", Perms.Categories)] = (true, true, true, true),
+            [("ADMIN", Perms.Locations)] = (true, true, true, true),
+            [("ADMIN", Perms.Assets)] = (true, true, true, true),
+            [("ADMIN", Perms.Maintenance)] = (true, true, true, true),
+            [("ADMIN", Perms.Reports)] = (true, true, true, true),
+            [("ADMIN", Perms.AuditLogs)] = (true, true, true, true),
+            [("ADMIN", Perms.Settings)] = (true, true, true, true),
+            [("ADMIN", Perms.AdminDashboard)] = (true, true, true, true),
+            [("ADMIN", Perms.ManagerDashboard)] = (true, true, true, true),
+            [("ADMIN", Perms.EmployeeAssets)] = (false, false, false, false),
 
-            if (managerRole is not null &&
-                !existingLinks.Any(rp => rp.RoleId == managerRole.RoleId && rp.PermissionId == perm.PermissionId))
+            // MANAGER: quản lý tài sản, bảo trì, báo cáo, xem vị trí/phòng ban, sửa danh mục (không xóa danh mục)
+            [("MANAGER", Perms.Users)] = (false, false, false, false),
+            [("MANAGER", Perms.Departments)] = (true, false, false, false),
+            [("MANAGER", Perms.Categories)] = (true, true, true, false),
+            [("MANAGER", Perms.Locations)] = (true, false, false, false),
+            [("MANAGER", Perms.Assets)] = (true, true, true, true),
+            [("MANAGER", Perms.Maintenance)] = (true, true, true, false),
+            [("MANAGER", Perms.Reports)] = (true, true, true, false),
+            [("MANAGER", Perms.AuditLogs)] = (false, false, false, false),
+            [("MANAGER", Perms.Settings)] = (true, false, false, false),
+            [("MANAGER", Perms.AdminDashboard)] = (false, false, false, false),
+            [("MANAGER", Perms.ManagerDashboard)] = (true, false, false, false),
+            [("MANAGER", Perms.EmployeeAssets)] = (false, false, false, false),
+
+            // EMPLOYEE: tự phục vụ tài sản cá nhân, xem danh mục/vị trí/cấu hình chung, gửi yêu cầu sửa chữa
+            [("EMPLOYEE", Perms.Users)] = (false, false, false, false),
+            [("EMPLOYEE", Perms.Departments)] = (false, false, false, false),
+            [("EMPLOYEE", Perms.Categories)] = (true, false, false, false),
+            [("EMPLOYEE", Perms.Locations)] = (true, false, false, false),
+            [("EMPLOYEE", Perms.Assets)] = (false, false, false, false),
+            [("EMPLOYEE", Perms.Maintenance)] = (true, true, false, false),
+            [("EMPLOYEE", Perms.Reports)] = (false, false, false, false),
+            [("EMPLOYEE", Perms.AuditLogs)] = (false, false, false, false),
+            [("EMPLOYEE", Perms.Settings)] = (true, false, false, false),
+            [("EMPLOYEE", Perms.AdminDashboard)] = (false, false, false, false),
+            [("EMPLOYEE", Perms.ManagerDashboard)] = (false, false, false, false),
+            [("EMPLOYEE", Perms.EmployeeAssets)] = (true, true, true, false),
+        };
+
+        var changed = false;
+        foreach (var ((roleCode, permCode), (v, c, u, d)) in matrix)
+        {
+            if (!roleByCode.TryGetValue(roleCode, out var role)) continue;
+            var perm = existingPerms.FirstOrDefault(p => string.Equals(p.PermissionCode, permCode, StringComparison.OrdinalIgnoreCase));
+            if (perm is null) continue;
+
+            if (linkMap.TryGetValue((role.RoleId, perm.PermissionId), out var existingRp))
             {
-                var isUsersPerm = string.Equals(perm.PermissionCode, Perms.Users, StringComparison.OrdinalIgnoreCase);
-                newLinks.Add(new RolePermission
+                if (existingRp.CanView != v || existingRp.CanCreate != c || existingRp.CanUpdate != u || existingRp.CanDelete != d)
                 {
-                    RoleId = managerRole.RoleId,
+                    existingRp.CanView = v;
+                    existingRp.CanCreate = c;
+                    existingRp.CanUpdate = u;
+                    existingRp.CanDelete = d;
+                    changed = true;
+                }
+            }
+            else
+            {
+                db.RolePermissions.Add(new RolePermission
+                {
+                    RoleId = role.RoleId,
                     PermissionId = perm.PermissionId,
-                    CanView = true,
-                    CanCreate = !isUsersPerm,
-                    CanUpdate = !isUsersPerm,
-                    CanDelete = false,
+                    CanView = v,
+                    CanCreate = c,
+                    CanUpdate = u,
+                    CanDelete = d,
                 });
+                changed = true;
             }
         }
 
-        if (newLinks.Count > 0)
-        {
-            db.RolePermissions.AddRange(newLinks);
+        if (changed)
             await db.SaveChangesAsync(ct);
-        }
     }
 
     private static async Task SeedAssetStatusesAsync(AppDbContext db, CancellationToken ct)

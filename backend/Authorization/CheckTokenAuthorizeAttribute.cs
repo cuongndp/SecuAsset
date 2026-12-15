@@ -25,12 +25,18 @@ public class HasPermissionFilter : IAsyncAuthorizationFilter
 {
     private readonly string _permissionCode;
     private readonly PermissionAction _action;
+    private readonly IPermissionCacheService _permCache;
     private readonly AppDbContext _db;
 
-    public HasPermissionFilter(string permissionCode, PermissionAction action, AppDbContext db)
+    public HasPermissionFilter(
+        string permissionCode,
+        PermissionAction action,
+        IPermissionCacheService permCache,
+        AppDbContext db)
     {
         _permissionCode = permissionCode;
         _action = action;
+        _permCache = permCache;
         _db = db;
     }
 
@@ -55,29 +61,43 @@ public class HasPermissionFilter : IAsyncAuthorizationFilter
             return;
         }
 
-        // chọn cờ theo hành động (EF dịch được thành WHERE CanXxx = 1)
-        Expression<Func<RolePermission, bool>> flag = _action switch
+        var ct = ctx.HttpContext.RequestAborted;
+        var roleCode = user.FindFirstValue(ClaimTypes.Role);
+
+        bool allowed;
+        if (!string.IsNullOrWhiteSpace(roleCode))
         {
-            PermissionAction.View => rp => rp.CanView,
-            PermissionAction.Create => rp => rp.CanCreate,
-            PermissionAction.Update => rp => rp.CanUpdate,
-            PermissionAction.Delete => rp => rp.CanDelete,
-            _ => rp => false
-        };
+            // Ưu tiên kiểm tra từ Redis cache (Cache Miss mới fallback về SQL Server)
+            allowed = await _permCache.HasPermissionAsync(roleCode, _permissionCode, _action, ct);
+        }
+        else
+        {
+            Expression<Func<RolePermission, bool>> flag = _action switch
+            {
+                PermissionAction.View => rp => rp.CanView,
+                PermissionAction.Create => rp => rp.CanCreate,
+                PermissionAction.Update => rp => rp.CanUpdate,
+                PermissionAction.Delete => rp => rp.CanDelete,
+                _ => rp => false
+            };
 
-        var query =
-            from u in _db.Users
-            join rp in _db.RolePermissions on u.RoleId equals rp.RoleId
-            join p in _db.Permissions on rp.PermissionId equals p.PermissionId
-            where u.UserId == userId && !u.IsDeleted && p.PermissionCode == _permissionCode
-            select rp;
-
-        var allowed = await query.AnyAsync(flag, ctx.HttpContext.RequestAborted);
+            allowed = await (
+                from u in _db.Users
+                join rp in _db.RolePermissions on u.RoleId equals rp.RoleId
+                join p in _db.Permissions on rp.PermissionId equals p.PermissionId
+                where u.UserId == userId
+                      && !u.IsDeleted
+                      && u.IsActive
+                      && !u.Role.IsDeleted
+                      && p.PermissionCode == _permissionCode
+                select rp
+            ).AnyAsync(flag, ct);
+        }
 
         if (!allowed)
             ctx.Result = Fail(403, "FORBIDDEN_ACCESS", "Bạn không có quyền thực hiện chức năng này");
     }
 
     private static JsonResult Fail(int status, string code, string message) =>
-        new(new { status, code, message }) { StatusCode = status };
+        new(new { success = false, status, code, message }) { StatusCode = status };
 }
