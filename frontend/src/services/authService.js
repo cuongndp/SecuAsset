@@ -1,3 +1,5 @@
+import { cachedFetch, clearClientCache, invalidateClientCache } from './clientCache';
+
 const API_BASE = '/api/auth';
 
 let inMemoryAccessToken = null;
@@ -67,6 +69,7 @@ export async function loginApi({ username, password }) {
     throw new Error(data?.message || 'Đăng nhập thất bại.');
   }
 
+  clearClientCache();
   setAccessToken(data.accessToken);
   return data;
 }
@@ -88,6 +91,7 @@ export async function refreshApi() {
     }
 
     if (!response.ok) {
+      clearClientCache();
       setAccessToken(null);
       const msg = await parseErrorMessage(response, 'Phiên đăng nhập đã hết hạn.');
       throw new Error(msg);
@@ -95,6 +99,7 @@ export async function refreshApi() {
 
     const data = await response.json();
     if (!data?.success || !data?.accessToken) {
+      clearClientCache();
       setAccessToken(null);
       throw new Error(data?.message || 'Không thể làm mới Access Token.');
     }
@@ -121,6 +126,7 @@ export async function logoutApi(tokenOverride = null) {
   } catch {
     // Luôn dọn phiên ở Frontend ngay cả khi Backend không phản hồi
   } finally {
+    clearClientCache();
     setAccessToken(null);
   }
 }
@@ -164,10 +170,16 @@ async function parseAuthApiJson(response, fallbackMsg) {
   return data;
 }
 
-export async function getMeApi() {
-  const res = await authorizedFetch(`${API_BASE}/me`);
-  const json = await parseAuthApiJson(res, 'Không thể tải thông tin tài khoản.');
-  return json.data;
+export async function getMeApi({ force = false } = {}) {
+  return cachedFetch(
+    'auth:me',
+    async () => {
+      const res = await authorizedFetch(`${API_BASE}/me`);
+      const json = await parseAuthApiJson(res, 'Không thể tải thông tin tài khoản.');
+      return json.data;
+    },
+    { force }
+  );
 }
 
 export async function updateProfileApi({ fullName, email, phone }) {
@@ -181,6 +193,7 @@ export async function updateProfileApi({ fullName, email, phone }) {
     }),
   });
   const json = await parseAuthApiJson(res, 'Không thể cập nhật thông tin cá nhân.');
+  invalidateClientCache('auth:me');
   return { user: json.data, message: json.message };
 }
 

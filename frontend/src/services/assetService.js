@@ -1,5 +1,6 @@
 import { authorizedFetch } from './authService';
 import { parseApiJson } from './auditLogService';
+import { cachedFetch, invalidateClientCache, invalidateClientCacheByPrefix } from './clientCache';
 import { getAssetImageByCategory } from '../assets/images/assetImages';
 
 const API_BASE = '/api/assets';
@@ -107,6 +108,8 @@ export async function createAssetApi(payload) {
     body: JSON.stringify(buildPayload(payload)),
   });
   const json = await parseApiJson(response, 'Không thể thêm tài sản mới.');
+  invalidateClientCacheByPrefix('categories:');
+  invalidateClientCacheByPrefix('locations:');
   return mapAsset(json.data);
 }
 
@@ -117,6 +120,9 @@ export async function updateAssetApi(id, payload) {
     body: JSON.stringify(buildPayload(payload)),
   });
   const json = await parseApiJson(response, 'Không thể cập nhật thông tin tài sản.');
+  invalidateClientCacheByPrefix('categories:');
+  invalidateClientCacheByPrefix('locations:');
+  invalidateClientCache(`assets:qr:${id}`);
   return mapAsset(json.data);
 }
 
@@ -125,6 +131,8 @@ export async function disposeAssetApi(id) {
     method: 'PATCH',
   });
   const json = await parseApiJson(response, 'Không thể thanh lý / ngừng sử dụng tài sản.');
+  invalidateClientCacheByPrefix('categories:');
+  invalidateClientCacheByPrefix('locations:');
   return mapAsset(json.data);
 }
 
@@ -133,11 +141,20 @@ export async function deleteAssetApi(id) {
     method: 'DELETE',
   });
   const json = await parseApiJson(response, 'Không thể xóa tài sản.');
+  invalidateClientCacheByPrefix('categories:');
+  invalidateClientCacheByPrefix('locations:');
+  invalidateClientCache(`assets:qr:${id}`);
   return json.data;
 }
 
-export async function getAssetQrCodeApi(id) {
-  const response = await authorizedFetch(`${API_BASE}/${id}/qrcode`);
-  const json = await parseApiJson(response, 'Không thể lấy mã QR của tài sản.');
-  return json.data;
+export async function getAssetQrCodeApi(id, { force = false } = {}) {
+  return cachedFetch(
+    `assets:qr:${id}`,
+    async () => {
+      const response = await authorizedFetch(`${API_BASE}/${id}/qrcode`);
+      const json = await parseApiJson(response, 'Không thể lấy mã QR của tài sản.');
+      return json.data;
+    },
+    { ttlMs: 30 * 60 * 1000, force }
+  );
 }

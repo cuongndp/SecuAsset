@@ -1,9 +1,12 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { Sidebar } from '../components/layout/Sidebar';
 import { Header } from '../components/layout/Header';
 import { Breadcrumb } from '../components/common/Breadcrumb';
+import { useAuth } from '../hooks/useAuth';
 import { useData } from '../hooks/useData';
+import { getSettingsApi } from '../services/settingService';
+import { getThemeConfig } from '../utils/themeConfig';
 
 export function RoleLayout({
   menuItems = [],
@@ -13,10 +16,32 @@ export function RoleLayout({
   profilePath,
   extraRouteTitles = {},
 }) {
-  const { settings } = useData();
-  const [collapsed, setCollapsed] = useState(Boolean(settings?.compactSidebarDefault));
+  const { isApiSession } = useAuth();
+  const { settings, hydrateSettings } = useData();
+  const defaultCollapsed = Boolean(settings?.compactSidebarDefault);
+  const [collapseOverride, setCollapseOverride] = useState(null);
+  const collapsed =
+    collapseOverride?.base === defaultCollapsed ? collapseOverride.value : defaultCollapsed;
   const [mobileOpen, setMobileOpen] = useState(false);
   const location = useLocation();
+  const theme = useMemo(() => getThemeConfig(settings?.primaryTheme), [settings?.primaryTheme]);
+
+  useEffect(() => {
+    if (!isApiSession) return undefined;
+    let active = true;
+    getSettingsApi()
+      .then((data) => {
+        if (active) hydrateSettings(data);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [isApiSession, hydrateSettings]);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme.id;
+  }, [theme.id]);
 
   const currentInfo = useMemo(() => {
     const exact = menuItems.find((m) => m.path === location.pathname);
@@ -40,15 +65,18 @@ export function RoleLayout({
   }, [currentInfo]);
 
   return (
-    <div className="min-h-screen flex bg-slate-100 text-slate-900">
+    <div className={`min-h-screen flex text-slate-900 transition-colors duration-200 ${theme.pageBg}`}>
       <Sidebar
         menuItems={menuItems}
         roleTitle={roleTitle}
         roleSubtitle={roleSubtitle}
         collapsed={collapsed}
-        onToggleCollapse={() => setCollapsed((prev) => !prev)}
+        onToggleCollapse={() =>
+          setCollapseOverride({ base: defaultCollapsed, value: !collapsed })
+        }
         mobileOpen={mobileOpen}
         onCloseMobile={() => setMobileOpen(false)}
+        themeCode={theme.id}
       />
 
       <div className="flex-1 flex flex-col min-w-0">
@@ -56,6 +84,7 @@ export function RoleLayout({
           pageTitle={currentInfo.label}
           onOpenMobileMenu={() => setMobileOpen(true)}
           profilePath={profilePath}
+          themeCode={theme.id}
         />
 
         <main className="flex-1 p-4 sm:p-6 max-w-[1600px] w-full mx-auto">

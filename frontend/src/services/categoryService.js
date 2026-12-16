@@ -1,4 +1,5 @@
 import { authorizedFetch } from './authService';
+import { cachedFetch, invalidateClientCacheByPrefix } from './clientCache';
 
 const API_BASE = '/api/categories';
 
@@ -51,21 +52,33 @@ function buildSavePayload(payload) {
   };
 }
 
-export async function getCategoriesApi({ search = '', status = 'ALL' } = {}) {
+export async function getCategoriesApi({ search = '', status = 'ALL', force = false } = {}) {
   const params = new URLSearchParams();
   if (search.trim()) params.set('search', search.trim());
   if (status && status !== 'ALL') params.set('status', status);
 
   const qs = params.toString();
-  const res = await authorizedFetch(qs ? `${API_BASE}?${qs}` : API_BASE);
-  const json = await parseApiJson(res, 'Không thể tải danh sách danh mục.');
-  return (json.data || []).map(mapCategory);
+  return cachedFetch(
+    `categories:list:${qs || 'all'}`,
+    async () => {
+      const res = await authorizedFetch(qs ? `${API_BASE}?${qs}` : API_BASE);
+      const json = await parseApiJson(res, 'Không thể tải danh sách danh mục.');
+      return (json.data || []).map(mapCategory);
+    },
+    { force }
+  );
 }
 
-export async function getCategoryByIdApi(id) {
-  const res = await authorizedFetch(`${API_BASE}/${id}`);
-  const json = await parseApiJson(res, 'Không thể tải chi tiết danh mục.');
-  return mapCategory(json.data);
+export async function getCategoryByIdApi(id, { force = false } = {}) {
+  return cachedFetch(
+    `categories:id:${id}`,
+    async () => {
+      const res = await authorizedFetch(`${API_BASE}/${id}`);
+      const json = await parseApiJson(res, 'Không thể tải chi tiết danh mục.');
+      return mapCategory(json.data);
+    },
+    { force }
+  );
 }
 
 export async function createCategoryApi(payload) {
@@ -75,6 +88,7 @@ export async function createCategoryApi(payload) {
     body: JSON.stringify(buildSavePayload(payload)),
   });
   const json = await parseApiJson(res, 'Không thể thêm danh mục mới.');
+  invalidateClientCacheByPrefix('categories:');
   return { item: mapCategory(json.data), message: json.message };
 }
 
@@ -85,6 +99,7 @@ export async function updateCategoryApi(id, payload) {
     body: JSON.stringify(buildSavePayload(payload)),
   });
   const json = await parseApiJson(res, 'Không thể cập nhật danh mục.');
+  invalidateClientCacheByPrefix('categories:');
   return { item: mapCategory(json.data), message: json.message };
 }
 
@@ -93,5 +108,6 @@ export async function deleteCategoryApi(id) {
     method: 'DELETE',
   });
   const json = await parseApiJson(res, 'Không thể xóa danh mục.');
+  invalidateClientCacheByPrefix('categories:');
   return json.message;
 }

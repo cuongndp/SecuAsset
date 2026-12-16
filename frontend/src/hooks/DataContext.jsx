@@ -254,6 +254,15 @@ export function DataProvider({ children }) {
   }, [appendLog]);
 
   // --- ADMIN: SETTINGS ---
+  const hydrateSettings = useCallback((nextSettings) => {
+    if (!nextSettings) return;
+    setDb((prev) => {
+      const merged = { ...prev.settings, ...nextSettings };
+      const unchanged = Object.keys(merged).every((k) => prev.settings?.[k] === merged[k]);
+      return unchanged ? prev : { ...prev, settings: merged };
+    });
+  }, []);
+
   const updateSettings = useCallback((newSettings, actor) => {
     setDb((prev) => ({
       ...prev,
@@ -953,6 +962,7 @@ export function DataProvider({ children }) {
     createLocation,
     updateLocation,
     deleteLocation,
+    hydrateSettings,
     updateSettings,
     createAsset,
     updateAsset,

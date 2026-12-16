@@ -12,6 +12,7 @@ using backend.Services.Maintenance;
 using backend.Services.RepairRequests;
 using backend.Services.Returns;
 using backend.Services.Settings;
+using backend.Services.Stocktakes;
 using backend.Services.Transfers;
 using backend.Services.Users;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -98,6 +99,7 @@ builder.Services.AddScoped<IReturnService, ReturnService>();
 builder.Services.AddScoped<ITransferService, TransferService>();
 builder.Services.AddScoped<IMaintenanceService, MaintenanceService>();
 builder.Services.AddScoped<IRepairRequestService, RepairRequestService>();
+builder.Services.AddScoped<IStocktakeService, StocktakeService>();
 builder.Services.AddScoped<IAttachmentService, AttachmentService>();
 
 builder.Services.AddCors(o => o.AddPolicy("web", p => p

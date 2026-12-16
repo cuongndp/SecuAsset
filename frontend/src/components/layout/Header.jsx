@@ -5,9 +5,11 @@ import { useAuth } from '../../hooks/useAuth';
 import { useData } from '../../hooks/useData';
 import { useToast } from '../../hooks/useToast';
 import { ROLE_META } from '../../utils/formatters';
+import { getThemeConfig } from '../../utils/themeConfig';
 import { Badge } from '../common/Badge';
 
-export function Header({ pageTitle, onOpenMobileMenu, profilePath }) {
+export function Header({ pageTitle, onOpenMobileMenu, profilePath, themeCode }) {
+  const theme = getThemeConfig(themeCode);
   const { currentUser, isApiSession, tokenExpiresAt, refreshSession, logout } = useAuth();
   const { notifications, markNotificationsRead, resetAllDemoData } = useData();
   const { toast } = useToast();
@@ -74,7 +76,7 @@ export function Header({ pageTitle, onOpenMobileMenu, profilePath }) {
     .toUpperCase();
 
   return (
-    <header className="h-16 bg-white border-b border-slate-200 px-4 sm:px-6 flex items-center justify-between gap-4 sticky top-0 z-20 no-print">
+    <header className={`h-16 border-b px-4 sm:px-6 flex items-center justify-between gap-4 sticky top-0 z-20 transition-colors duration-200 no-print ${theme.header}`}>
       <div className="flex items-center gap-3 min-w-0">
         <button
           type="button"

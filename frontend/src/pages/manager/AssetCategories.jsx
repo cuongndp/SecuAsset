@@ -25,11 +25,11 @@ export default function ManagerAssetCategories() {
   const [submitting, setSubmitting] = useState(false);
   const [form, setForm] = useState({ code: '', name: '', prefix: '', depreciationYears: 5, description: '' });
 
-  const loadApiCategories = useCallback(async () => {
+  const loadApiCategories = useCallback(async (force = false) => {
     if (!isApiSession) return;
     setLoading(true);
     try {
-      const list = await getCategoriesApi({ status: 'ALL' });
+      const list = await getCategoriesApi({ status: 'ALL', force: force === true });
       setApiCategories(list);
     } catch (err) {
       toast.error(err?.message || 'Không thể tải danh mục thiết bị từ API.');
@@ -122,7 +122,7 @@ export default function ManagerAssetCategories() {
             {isApiSession && (
               <button
                 type="button"
-                onClick={loadApiCategories}
+                onClick={() => loadApiCategories(true)}
                 disabled={loading}
                 className="inline-flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-sm font-medium cursor-pointer"
               >

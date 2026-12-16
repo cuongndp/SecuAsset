@@ -10,6 +10,15 @@
   --secuam-muted: #64748b;
 }
 
+[data-theme="slate-blue"] {
+  --secuam-navy: #1e293b;
+  --secuam-navy-light: #334155;
+  --secuam-blue: #0284c7;
+  --secuam-blue-soft: #f0f9ff;
+  --secuam-bg: #e2e8f0;
+  --secuam-border: #cbd5e1;
+}
+
 @layer base {
   html,
   body,

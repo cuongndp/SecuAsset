@@ -1,6 +1,7 @@
 import { NavLink } from 'react-router-dom';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { SecuAMLogo } from '../../assets/icons/brandIcons';
+import { getThemeConfig } from '../../utils/themeConfig';
 
 export function Sidebar({
   menuItems = [],
@@ -10,19 +11,21 @@ export function Sidebar({
   onToggleCollapse,
   mobileOpen,
   onCloseMobile,
+  themeCode,
 }) {
   const sidebarWidth = collapsed ? 'lg:w-20' : 'lg:w-64';
+  const theme = getThemeConfig(themeCode);
 
   const navContent = (isMobile = false) => (
-    <div className="flex flex-col h-full bg-[#0b1f3a] text-slate-100 select-none">
+    <div className={`flex flex-col h-full select-none transition-colors duration-200 ${theme.sidebarBg}`}>
       {/* Brand header */}
-      <div className="h-16 px-4 flex items-center justify-between border-b border-slate-800/80 shrink-0">
+      <div className={`h-16 px-4 flex items-center justify-between border-b ${theme.sidebarBorder} shrink-0`}>
         <div className="flex items-center gap-3 min-w-0">
           <SecuAMLogo className="w-9 h-9 shrink-0" />
           {(!collapsed || isMobile) && (
             <div className="min-w-0">
               <div className="text-base font-bold tracking-tight text-white truncate">SecuAM</div>
-              <div className="text-[11px] text-blue-300 font-medium truncate">{roleTitle}</div>
+              <div className={`text-[11px] font-medium truncate ${theme.sidebarSubtitle}`}>{roleTitle}</div>
             </div>
           )}
         </div>
@@ -30,7 +33,7 @@ export function Sidebar({
           <button
             type="button"
             onClick={onCloseMobile}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 cursor-pointer lg:hidden"
+            className={`p-1.5 rounded-lg cursor-pointer lg:hidden ${theme.sidebarIconBtn}`}
             aria-label="Đóng menu"
           >
             <X className="w-5 h-5" />
@@ -39,7 +42,7 @@ export function Sidebar({
           <button
             type="button"
             onClick={onToggleCollapse}
-            className="hidden lg:inline-flex p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
+            className={`hidden lg:inline-flex p-1.5 rounded-lg transition-colors cursor-pointer ${theme.sidebarIconBtn}`}
             title={collapsed ? 'Mở rộng thanh bên' : 'Thu gọn thanh bên'}
             aria-label={collapsed ? 'Mở rộng thanh bên' : 'Thu gọn thanh bên'}
           >
@@ -50,7 +53,7 @@ export function Sidebar({
 
       {/* Role banner */}
       {(!collapsed || isMobile) && roleSubtitle && (
-        <div className="mx-3 mt-3 px-3 py-2 rounded-lg bg-slate-900/70 border border-slate-800 text-[11px] text-slate-300">
+        <div className={`mx-3 mt-3 px-3 py-2 rounded-lg border text-[11px] ${theme.sidebarBanner}`}>
           {roleSubtitle}
         </div>
       )}
@@ -67,9 +70,7 @@ export function Sidebar({
               title={collapsed && !isMobile ? item.label : undefined}
               className={({ isActive }) =>
                 `flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all ${
-                  isActive
-                    ? 'bg-blue-600 text-white shadow-sm shadow-blue-950/40'
-                    : 'text-slate-300 hover:text-white hover:bg-slate-800/70'
+                  isActive ? theme.sidebarActive : theme.sidebarHover
                 } ${collapsed && !isMobile ? 'justify-center px-2' : ''}`
               }
             >
@@ -87,8 +88,8 @@ export function Sidebar({
 
       {/* Footer */}
       {(!collapsed || isMobile) && (
-        <div className="p-4 border-t border-slate-800/80 text-[11px] text-slate-400">
-          <div className="font-semibold text-slate-300">SecuAM v2.0 Enterprise</div>
+        <div className={`p-4 border-t ${theme.sidebarBorder} text-[11px] ${theme.sidebarFooterMuted}`}>
+          <div className={`font-semibold ${theme.sidebarFooterTitle}`}>SecuAM v2.0 Enterprise</div>
           <div className="mt-0.5">Quản lý Tài sản & An ninh</div>
         </div>
       )}
