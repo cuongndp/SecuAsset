@@ -8,7 +8,12 @@ using backend.Services.Categories;
 using backend.Services.Dashboard;
 using backend.Services.Departments;
 using backend.Services.Locations;
+using backend.Services.Maintenance;
+using backend.Services.RepairRequests;
+using backend.Services.Returns;
 using backend.Services.Settings;
+using backend.Services.Stocktakes;
+using backend.Services.Transfers;
 using backend.Services.Users;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
@@ -90,6 +95,11 @@ builder.Services.AddScoped<IAuditLogService, AuditLogService>();
 builder.Services.AddScoped<IAdminDashboardService, AdminDashboardService>();
 builder.Services.AddScoped<IAssetService, AssetService>();
 builder.Services.AddScoped<IAssignmentService, AssignmentService>();
+builder.Services.AddScoped<IReturnService, ReturnService>();
+builder.Services.AddScoped<ITransferService, TransferService>();
+builder.Services.AddScoped<IMaintenanceService, MaintenanceService>();
+builder.Services.AddScoped<IRepairRequestService, RepairRequestService>();
+builder.Services.AddScoped<IStocktakeService, StocktakeService>();
 builder.Services.AddScoped<IAttachmentService, AttachmentService>();
 
 builder.Services.AddCors(o => o.AddPolicy("web", p => p

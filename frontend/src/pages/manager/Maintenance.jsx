@@ -1,8 +1,14 @@
-import { useMemo, useState } from 'react';
-import { CheckCircle2, Pencil, Plus, Wrench } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { CheckCircle2, Loader2, Pencil, Plus, RefreshCw, Wrench } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
 import { useData } from '../../hooks/useData';
 import { useToast } from '../../hooks/useToast';
+import { getAssetsApi } from '../../services/assetService';
+import {
+  createMaintenanceApi,
+  getMaintenanceApi,
+  updateMaintenanceApi,
+} from '../../services/maintenanceService';
 import { PageHeader } from '../../components/common/PageHeader';
 import { DataTable } from '../../components/tables/DataTable';
 import { Badge } from '../../components/common/Badge';
@@ -17,7 +23,7 @@ import {
 } from '../../utils/formatters';
 
 export default function ManagerMaintenance() {
-  const { currentUser } = useAuth();
+  const { currentUser, isApiSession } = useAuth();
   const { assets, maintenanceSchedules, createMaintenance, updateMaintenance } = useData();
   const { toast } = useToast();
 
@@ -25,6 +31,11 @@ export default function ManagerMaintenance() {
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState(null);
+
+  const [apiAssets, setApiAssets] = useState([]);
+  const [apiSchedules, setApiSchedules] = useState([]);
+  const [loadingList, setLoadingList] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
 
   const [form, setForm] = useState({
     assetId: '',
@@ -37,12 +48,56 @@ export default function ManagerMaintenance() {
     notes: '',
   });
 
-  const assetMap = useMemo(() => Object.fromEntries(assets.map((a) => [a.id, a])), [assets]);
+  const loadApiAssets = useCallback(async () => {
+    if (!isApiSession) return;
+    try {
+      const list = await getAssetsApi();
+      setApiAssets(list);
+    } catch {
+      // Bỏ qua nếu không tải được danh sách thiết bị
+    }
+  }, [isApiSession]);
+
+  const loadApiSchedules = useCallback(async () => {
+    if (!isApiSession) return;
+    setLoadingList(true);
+    try {
+      const list = await getMaintenanceApi({ search, status: statusFilter });
+      setApiSchedules(list);
+    } catch (err) {
+      toast.error(err?.message || 'Không thể tải danh sách bảo trì từ API.');
+    } finally {
+      setLoadingList(false);
+    }
+  }, [isApiSession, search, statusFilter, toast]);
+
+  useEffect(() => {
+    if (!isApiSession) return undefined;
+    const timer = setTimeout(() => {
+      loadApiAssets();
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [isApiSession, loadApiAssets]);
+
+  useEffect(() => {
+    if (!isApiSession) return undefined;
+    const timer = setTimeout(() => {
+      loadApiSchedules();
+    }, 200);
+    return () => clearTimeout(timer);
+  }, [isApiSession, loadApiSchedules]);
+
+  const assetsList = isApiSession ? apiAssets : assets;
+  const assetMap = useMemo(
+    () => Object.fromEntries(assetsList.map((a) => [String(a.id), a])),
+    [assetsList]
+  );
 
   const filtered = useMemo(() => {
+    if (isApiSession) return apiSchedules;
     const kw = search.trim().toLowerCase();
     return maintenanceSchedules.filter((m) => {
-      const asset = assetMap[m.assetId];
+      const asset = assetMap[String(m.assetId)];
       const matchSearch =
         !kw ||
         m.code.toLowerCase().includes(kw) ||
@@ -52,12 +107,12 @@ export default function ManagerMaintenance() {
       const matchStatus = statusFilter === 'ALL' || m.status === statusFilter;
       return matchSearch && matchStatus;
     });
-  }, [maintenanceSchedules, search, statusFilter, assetMap]);
+  }, [isApiSession, apiSchedules, maintenanceSchedules, search, statusFilter, assetMap]);
 
   const openCreate = () => {
     setEditing(null);
     setForm({
-      assetId: assets.find((a) => a.status !== 'DISPOSED')?.id || '',
+      assetId: assetsList.find((a) => a.status !== 'DISPOSED')?.id || '',
       title: '',
       type: 'PREVENTIVE',
       scheduledDate: getTodayISO(),
@@ -84,10 +139,43 @@ export default function ManagerMaintenance() {
     setModalOpen(true);
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     if (!form.assetId || !form.title.trim()) {
       toast.error('Vui lòng chọn thiết bị và nhập nội dung bảo trì.');
+      return;
+    }
+
+    if (isApiSession) {
+      setSubmitting(true);
+      try {
+        if (editing) {
+          await updateMaintenanceApi(editing.id, {
+            title: form.title.trim(),
+            type: form.type,
+            scheduledDate: form.scheduledDate,
+            technician: form.technician.trim(),
+            cost: Number(form.cost) || 0,
+            status: form.status,
+            notes: form.notes.trim(),
+          });
+          toast.success(`Đã cập nhật phiếu bảo trì ${editing.code}.`);
+        } else {
+          const created = await createMaintenanceApi({
+            ...form,
+            title: form.title.trim(),
+            cost: Number(form.cost) || 0,
+            notes: form.notes.trim(),
+          });
+          toast.success(`Đã tạo lịch bảo trì ${created.code} thành công.`);
+        }
+        setModalOpen(false);
+        await loadApiSchedules();
+      } catch (err) {
+        toast.error(err?.message || 'Không thể lưu lịch bảo trì.');
+      } finally {
+        setSubmitting(false);
+      }
       return;
     }
 
@@ -121,6 +209,21 @@ export default function ManagerMaintenance() {
     setModalOpen(false);
   };
 
+  const handleQuickComplete = async (item) => {
+    if (isApiSession) {
+      try {
+        await updateMaintenanceApi(item.id, { status: 'COMPLETED' });
+        toast.success(`Đã hoàn thành bảo trì ${item.code}.`);
+        await loadApiSchedules();
+      } catch (err) {
+        toast.error(err?.message || 'Không thể hoàn thành phiếu bảo trì.');
+      }
+      return;
+    }
+    updateMaintenance(item.id, { status: 'COMPLETED' }, currentUser);
+    toast.success(`Đã hoàn thành bảo trì ${item.code}.`);
+  };
+
   const columns = [
     {
       key: 'code',
@@ -132,12 +235,12 @@ export default function ManagerMaintenance() {
       key: 'assetId',
       label: 'Thiết bị & Nội dung',
       render: (r) => {
-        const asset = assetMap[r.assetId];
+        const asset = assetMap[String(r.assetId)];
         return (
           <div>
             <div className="font-semibold text-slate-900">{r.title}</div>
             <div className="text-xs text-slate-500">
-              {asset?.code} — {asset?.name}
+              {r.assetCode || asset?.code} — {r.assetName || asset?.name}
             </div>
           </div>
         );
@@ -191,10 +294,7 @@ export default function ManagerMaintenance() {
           {r.status !== 'COMPLETED' && (
             <button
               type="button"
-              onClick={() => {
-                updateMaintenance(r.id, { status: 'COMPLETED' }, currentUser);
-                toast.success(`Đã hoàn thành bảo trì ${r.code}.`);
-              }}
+              onClick={() => handleQuickComplete(r)}
               className="p-1.5 rounded-lg text-emerald-600 hover:bg-emerald-50 cursor-pointer"
               title="Đánh dấu hoàn thành"
             >
@@ -220,20 +320,37 @@ export default function ManagerMaintenance() {
         title="Bảo trì & Sửa chữa Thiết bị"
         description="Lập kế hoạch bảo dưỡng định kỳ, ghi nhận chi phí sửa chữa và lưu lịch sử bảo trì thiết bị."
         actions={
-          <button
-            type="button"
-            onClick={openCreate}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-sm font-medium cursor-pointer"
-          >
-            <Plus className="w-4 h-4" />
-            Tạo lịch bảo trì
-          </button>
+          <div className="flex items-center gap-2">
+            {isApiSession && (
+              <button
+                type="button"
+                onClick={() => {
+                  loadApiAssets();
+                  loadApiSchedules();
+                }}
+                disabled={loadingList}
+                className="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-sm font-medium cursor-pointer disabled:opacity-50"
+              >
+                <RefreshCw className={`w-4 h-4 ${loadingList ? 'animate-spin' : ''}`} />
+                Làm mới
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={openCreate}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-sm font-medium cursor-pointer"
+            >
+              <Plus className="w-4 h-4" />
+              Tạo lịch bảo trì
+            </button>
+          </div>
         }
       />
 
       <DataTable
         columns={columns}
         data={filtered}
+        loading={isApiSession && loadingList}
         searchValue={search}
         onSearchChange={setSearch}
         searchPlaceholder="Tìm theo mã phiếu, thiết bị, nội dung..."
@@ -255,23 +372,25 @@ export default function ManagerMaintenance() {
 
       <Modal
         isOpen={modalOpen}
-        onClose={() => setModalOpen(false)}
+        onClose={() => !submitting && setModalOpen(false)}
         title={editing ? `Cập nhật phiếu bảo trì ${editing.code}` : 'Tạo lịch bảo trì / sửa chữa'}
         footer={
           <>
             <button
               type="button"
               onClick={() => setModalOpen(false)}
-              className="px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-lg cursor-pointer"
+              disabled={submitting}
+              className="px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-lg cursor-pointer disabled:opacity-50"
             >
               Hủy
             </button>
             <button
               type="submit"
               form="mnt-form"
-              className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-blue-700 hover:bg-blue-800 rounded-lg cursor-pointer"
+              disabled={submitting}
+              className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-blue-700 hover:bg-blue-800 rounded-lg cursor-pointer disabled:opacity-50"
             >
-              <Wrench className="w-4 h-4" />
+              {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Wrench className="w-4 h-4" />}
               {editing ? 'Lưu cập nhật' : 'Tạo lịch bảo trì'}
             </button>
           </>
@@ -285,7 +404,7 @@ export default function ManagerMaintenance() {
               onChange={(e) => setForm({ ...form, assetId: e.target.value })}
               className={inputClassName()}
             >
-              {assets
+              {assetsList
                 .filter((a) => a.status !== 'DISPOSED')
                 .map((a) => (
                   <option key={a.id} value={a.id}>

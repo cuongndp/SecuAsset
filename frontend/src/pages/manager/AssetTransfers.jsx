@@ -1,8 +1,12 @@
-import { useMemo, useState } from 'react';
-import { ArrowLeftRight, Plus } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { ArrowLeftRight, Loader2, Plus, RefreshCw } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
 import { useData } from '../../hooks/useData';
 import { useToast } from '../../hooks/useToast';
+import { getAssetsApi } from '../../services/assetService';
+import { getDepartmentsApi } from '../../services/departmentService';
+import { getLocationsApi } from '../../services/locationService';
+import { createTransferApi, getTransfersApi } from '../../services/transferService';
 import { PageHeader } from '../../components/common/PageHeader';
 import { DataTable } from '../../components/tables/DataTable';
 import { Modal } from '../../components/common/Modal';
@@ -11,14 +15,74 @@ import { inputClassName } from '../../components/forms/formStyles';
 import { formatDateVN } from '../../utils/formatters';
 
 export default function ManagerAssetTransfers() {
-  const { currentUser } = useAuth();
+  const { currentUser, isApiSession } = useAuth();
   const { assets, locations, departments, transfers, transferAsset } = useData();
   const { toast } = useToast();
 
   const [search, setSearch] = useState('');
   const [modalOpen, setModalOpen] = useState(false);
 
-  const transferableAssets = useMemo(() => assets.filter((a) => a.status !== 'DISPOSED'), [assets]);
+  const [apiAssets, setApiAssets] = useState([]);
+  const [apiLocations, setApiLocations] = useState([]);
+  const [apiDepartments, setApiDepartments] = useState([]);
+  const [apiTransfers, setApiTransfers] = useState([]);
+  const [loadingList, setLoadingList] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+
+  const loadFormOptions = useCallback(async () => {
+    if (!isApiSession) return;
+    try {
+      const [allAssets, locs, depts] = await Promise.all([
+        getAssetsApi(),
+        getLocationsApi({ status: 'ACTIVE' }),
+        getDepartmentsApi({ status: 'ACTIVE' }),
+      ]);
+      setApiAssets(allAssets);
+      setApiLocations(locs);
+      setApiDepartments(depts);
+    } catch {
+      // Bỏ qua nếu không tải được danh mục phụ trợ
+    }
+  }, [isApiSession]);
+
+  const loadApiTransfers = useCallback(async () => {
+    if (!isApiSession) return;
+    setLoadingList(true);
+    try {
+      const list = await getTransfersApi(search);
+      setApiTransfers(list);
+    } catch (err) {
+      toast.error(err?.message || 'Không thể tải lịch sử điều chuyển từ API.');
+    } finally {
+      setLoadingList(false);
+    }
+  }, [isApiSession, search, toast]);
+
+  useEffect(() => {
+    if (!isApiSession) return undefined;
+    const timer = setTimeout(() => {
+      loadFormOptions();
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [isApiSession, loadFormOptions]);
+
+  useEffect(() => {
+    if (!isApiSession) return undefined;
+    const timer = setTimeout(() => {
+      loadApiTransfers();
+    }, 200);
+    return () => clearTimeout(timer);
+  }, [isApiSession, loadApiTransfers]);
+
+  const assetsList = isApiSession ? apiAssets : assets;
+  const locationsList = isApiSession ? apiLocations : locations;
+  const departmentsList = isApiSession ? apiDepartments : departments;
+
+  const transferableAssets = useMemo(
+    () => assetsList.filter((a) => a.status !== 'DISPOSED'),
+    [assetsList]
+  );
+
   const [form, setForm] = useState({
     assetId: '',
     toLocationId: '',
@@ -26,14 +90,15 @@ export default function ManagerAssetTransfers() {
     reason: '',
   });
 
-  const assetMap = useMemo(() => Object.fromEntries(assets.map((a) => [a.id, a])), [assets]);
-  const locMap = useMemo(() => Object.fromEntries(locations.map((l) => [l.id, l.name])), [locations]);
-  const deptMap = useMemo(() => Object.fromEntries(departments.map((d) => [d.id, d.name])), [departments]);
+  const assetMap = useMemo(() => Object.fromEntries(assetsList.map((a) => [String(a.id), a])), [assetsList]);
+  const locMap = useMemo(() => Object.fromEntries(locationsList.map((l) => [String(l.id), l.name])), [locationsList]);
+  const deptMap = useMemo(() => Object.fromEntries(departmentsList.map((d) => [String(d.id), d.name])), [departmentsList]);
 
   const filteredTransfers = useMemo(() => {
+    if (isApiSession) return apiTransfers;
     const kw = search.trim().toLowerCase();
     return transfers.filter((trf) => {
-      const asset = assetMap[trf.assetId];
+      const asset = assetMap[String(trf.assetId)];
       return (
         !kw ||
         trf.code.toLowerCase().includes(kw) ||
@@ -42,31 +107,50 @@ export default function ManagerAssetTransfers() {
         trf.reason.toLowerCase().includes(kw)
       );
     });
-  }, [transfers, search, assetMap]);
+  }, [isApiSession, apiTransfers, transfers, search, assetMap]);
 
   const openModal = () => {
     const first = transferableAssets[0];
     setForm({
       assetId: first?.id || '',
-      toLocationId: locations.find((l) => l.id !== first?.locationId)?.id || locations[0]?.id || '',
-      toDepartmentId: first?.departmentId || departments[0]?.id || '',
+      toLocationId:
+        locationsList.find((l) => String(l.id) !== String(first?.locationId))?.id ||
+        locationsList[0]?.id ||
+        '',
+      toDepartmentId: first?.departmentId || '',
       reason: '',
     });
     setModalOpen(true);
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     if (!form.assetId || !form.toLocationId || !form.reason.trim()) {
       toast.error('Vui lòng chọn thiết bị, vị trí mới và nhập lý do điều chuyển.');
       return;
     }
+
+    if (isApiSession) {
+      setSubmitting(true);
+      try {
+        await createTransferApi(form);
+        toast.success('Đã ghi nhận điều chuyển tài sản và cập nhật vị trí mới.');
+        setModalOpen(false);
+        await Promise.all([loadApiTransfers(), loadFormOptions()]);
+      } catch (err) {
+        toast.error(err?.message || 'Không thể lập lệnh điều chuyển tài sản.');
+      } finally {
+        setSubmitting(false);
+      }
+      return;
+    }
+
     transferAsset(form, currentUser);
     toast.success('Đã ghi nhận điều chuyển tài sản và cập nhật vị trí mới.');
     setModalOpen(false);
   };
 
-  const selectedAsset = assetMap[form.assetId];
+  const selectedAsset = assetMap[String(form.assetId)];
 
   const columns = [
     {
@@ -78,11 +162,11 @@ export default function ManagerAssetTransfers() {
       key: 'assetId',
       label: 'Thiết bị điều chuyển',
       render: (r) => {
-        const asset = assetMap[r.assetId];
+        const asset = assetMap[String(r.assetId)];
         return (
           <div>
-            <div className="font-semibold text-slate-900">{asset?.name || r.assetId}</div>
-            <div className="text-xs font-mono text-slate-500">{asset?.code}</div>
+            <div className="font-semibold text-slate-900">{r.assetName || asset?.name || r.assetId}</div>
+            <div className="text-xs font-mono text-slate-500">{r.assetCode || asset?.code}</div>
           </div>
         );
       },
@@ -92,8 +176,12 @@ export default function ManagerAssetTransfers() {
       label: 'Từ vị trí / phòng ban',
       render: (r) => (
         <div className="text-xs">
-          <div className="font-medium text-slate-700">{locMap[r.fromLocationId] || '—'}</div>
-          <div className="text-slate-400">{deptMap[r.fromDepartmentId] || 'Kho trung tâm'}</div>
+          <div className="font-medium text-slate-700">
+            {r.fromLocationName || locMap[String(r.fromLocationId)] || '—'}
+          </div>
+          <div className="text-slate-400">
+            {r.fromDepartmentName || deptMap[String(r.fromDepartmentId)] || 'Kho trung tâm'}
+          </div>
         </div>
       ),
     },
@@ -102,8 +190,12 @@ export default function ManagerAssetTransfers() {
       label: 'Đến vị trí / phòng ban',
       render: (r) => (
         <div className="text-xs">
-          <div className="font-semibold text-blue-700">{locMap[r.toLocationId] || '—'}</div>
-          <div className="text-slate-500">{deptMap[r.toDepartmentId] || '—'}</div>
+          <div className="font-semibold text-blue-700">
+            {r.toLocationName || locMap[String(r.toLocationId)] || '—'}
+          </div>
+          <div className="text-slate-500">
+            {r.toDepartmentName || deptMap[String(r.toDepartmentId)] || 'Kho trung tâm'}
+          </div>
         </div>
       ),
     },
@@ -125,20 +217,38 @@ export default function ManagerAssetTransfers() {
         title="Điều chuyển Tài sản"
         description="Thay đổi vị trí lắp đặt hoặc phòng ban quản lý thiết bị và lưu đầy đủ lịch sử luân chuyển."
         actions={
-          <button
-            type="button"
-            onClick={openModal}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-sm font-medium cursor-pointer"
-          >
-            <Plus className="w-4 h-4" />
-            Tạo lệnh điều chuyển
-          </button>
+          <div className="flex items-center gap-2">
+            {isApiSession && (
+              <button
+                type="button"
+                onClick={() => {
+                  loadApiTransfers();
+                  loadFormOptions();
+                }}
+                disabled={loadingList}
+                className="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-sm font-medium cursor-pointer disabled:opacity-50"
+              >
+                <RefreshCw className={`w-4 h-4 ${loadingList ? 'animate-spin' : ''}`} />
+                Làm mới
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={openModal}
+              disabled={transferableAssets.length === 0}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 disabled:opacity-50 text-white text-sm font-medium cursor-pointer"
+            >
+              <Plus className="w-4 h-4" />
+              Tạo lệnh điều chuyển
+            </button>
+          </div>
         }
       />
 
       <DataTable
         columns={columns}
         data={filteredTransfers}
+        loading={isApiSession && loadingList}
         searchValue={search}
         onSearchChange={setSearch}
         searchPlaceholder="Tìm theo số phiếu, mã thiết bị, lý do..."
@@ -146,23 +256,25 @@ export default function ManagerAssetTransfers() {
 
       <Modal
         isOpen={modalOpen}
-        onClose={() => setModalOpen(false)}
+        onClose={() => !submitting && setModalOpen(false)}
         title="Điều chuyển vị trí / phòng ban tài sản"
         footer={
           <>
             <button
               type="button"
               onClick={() => setModalOpen(false)}
-              className="px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-lg cursor-pointer"
+              disabled={submitting}
+              className="px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-lg cursor-pointer disabled:opacity-50"
             >
               Hủy
             </button>
             <button
               type="submit"
               form="transfer-form"
-              className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-blue-700 hover:bg-blue-800 rounded-lg cursor-pointer"
+              disabled={submitting}
+              className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-blue-700 hover:bg-blue-800 rounded-lg cursor-pointer disabled:opacity-50"
             >
-              <ArrowLeftRight className="w-4 h-4" />
+              {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <ArrowLeftRight className="w-4 h-4" />}
               Xác nhận điều chuyển
             </button>
           </>
@@ -185,8 +297,10 @@ export default function ManagerAssetTransfers() {
 
           {selectedAsset && (
             <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600">
-              <strong>Vị trí hiện tại:</strong> {locMap[selectedAsset.locationId] || '—'} •{' '}
-              <strong>Phòng ban:</strong> {deptMap[selectedAsset.departmentId] || 'Kho trung tâm'}
+              <strong>Vị trí hiện tại:</strong>{' '}
+              {selectedAsset.locationName || locMap[String(selectedAsset.locationId)] || '—'} •{' '}
+              <strong>Phòng ban:</strong>{' '}
+              {selectedAsset.departmentName || deptMap[String(selectedAsset.departmentId)] || 'Kho trung tâm'}
             </div>
           )}
 
@@ -197,7 +311,7 @@ export default function ManagerAssetTransfers() {
                 onChange={(e) => setForm({ ...form, toLocationId: e.target.value })}
                 className={inputClassName()}
               >
-                {locations.map((l) => (
+                {locationsList.map((l) => (
                   <option key={l.id} value={l.id}>
                     {l.name}
                   </option>
@@ -211,7 +325,8 @@ export default function ManagerAssetTransfers() {
                 onChange={(e) => setForm({ ...form, toDepartmentId: e.target.value })}
                 className={inputClassName()}
               >
-                {departments.map((d) => (
+                <option value="">Kho trung tâm (Không gắn phòng ban)</option>
+                {departmentsList.map((d) => (
                   <option key={d.id} value={d.id}>
                     {d.name}
                   </option>

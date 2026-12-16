@@ -1,4 +1,5 @@
 import { authorizedFetch } from './authService';
+import { invalidateClientCacheByPrefix } from './clientCache';
 
 const API_BASE = '/api/users';
 
@@ -101,6 +102,7 @@ export async function createUserApi(payload) {
     }),
   });
   const json = await parseApiJson(res, 'Không thể tạo tài khoản mới.');
+  invalidateClientCacheByPrefix('departments:');
   return { item: mapUser(json.data), message: json.message };
 }
 
@@ -120,6 +122,7 @@ export async function updateUserApi(id, payload) {
     }),
   });
   const json = await parseApiJson(res, 'Không thể cập nhật tài khoản.');
+  invalidateClientCacheByPrefix('departments:');
   return { item: mapUser(json.data), message: json.message };
 }
 
@@ -130,6 +133,7 @@ export async function updateUserStatusApi(id, status) {
     body: JSON.stringify({ status }),
   });
   const json = await parseApiJson(res, 'Không thể cập nhật trạng thái tài khoản.');
+  invalidateClientCacheByPrefix('departments:');
   return { item: mapUser(json.data), message: json.message };
 }
 
@@ -138,5 +142,6 @@ export async function deleteUserApi(id) {
     method: 'DELETE',
   });
   const json = await parseApiJson(res, 'Không thể xóa tài khoản.');
+  invalidateClientCacheByPrefix('departments:');
   return json.message;
 }

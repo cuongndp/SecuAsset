@@ -1,4 +1,5 @@
 import { authorizedFetch } from './authService';
+import { cachedFetch, invalidateClientCacheByPrefix } from './clientCache';
 
 const API_BASE = '/api/departments';
 
@@ -37,15 +38,21 @@ function mapDepartment(d) {
   };
 }
 
-export async function getDepartmentsApi({ search = '', status = 'ALL' } = {}) {
+export async function getDepartmentsApi({ search = '', status = 'ALL', force = false } = {}) {
   const params = new URLSearchParams();
   if (search.trim()) params.set('search', search.trim());
   if (status && status !== 'ALL') params.set('status', status);
 
   const qs = params.toString();
-  const res = await authorizedFetch(qs ? `${API_BASE}?${qs}` : API_BASE);
-  const json = await parseApiJson(res, 'Không thể tải danh sách phòng ban.');
-  return (json.data || []).map(mapDepartment);
+  return cachedFetch(
+    `departments:list:${qs || 'all'}`,
+    async () => {
+      const res = await authorizedFetch(qs ? `${API_BASE}?${qs}` : API_BASE);
+      const json = await parseApiJson(res, 'Không thể tải danh sách phòng ban.');
+      return (json.data || []).map(mapDepartment);
+    },
+    { force }
+  );
 }
 
 export async function getDepartmentMembersApi(departmentId) {
@@ -79,6 +86,7 @@ export async function createDepartmentApi(payload) {
     }),
   });
   const json = await parseApiJson(res, 'Không thể thêm phòng ban mới.');
+  invalidateClientCacheByPrefix('departments:');
   return { item: mapDepartment(json.data), message: json.message };
 }
 
@@ -97,6 +105,7 @@ export async function updateDepartmentApi(id, payload) {
     }),
   });
   const json = await parseApiJson(res, 'Không thể cập nhật phòng ban.');
+  invalidateClientCacheByPrefix('departments:');
   return { item: mapDepartment(json.data), message: json.message };
 }
 
@@ -105,11 +114,18 @@ export async function deleteDepartmentApi(id) {
     method: 'DELETE',
   });
   const json = await parseApiJson(res, 'Không thể xóa phòng ban.');
+  invalidateClientCacheByPrefix('departments:');
   return json.message;
 }
 
-export async function getManagerOptionsApi() {
-  const res = await authorizedFetch(`${API_BASE}/manager-options`);
-  const json = await parseApiJson(res, 'Không thể tải danh sách nhân sự.');
-  return json.data || [];
+export async function getManagerOptionsApi({ force = false } = {}) {
+  return cachedFetch(
+    'departments:manager-options',
+    async () => {
+      const res = await authorizedFetch(`${API_BASE}/manager-options`);
+      const json = await parseApiJson(res, 'Không thể tải danh sách nhân sự.');
+      return json.data || [];
+    },
+    { force }
+  );
 }

@@ -11,32 +11,36 @@ import { inputClassName } from '../../components/forms/formStyles';
 
 export default function AdminSettings() {
   const { currentUser, isApiSession } = useAuth();
-  const { settings, updateSettings, resetAllDemoData } = useData();
+  const { settings, updateSettings, hydrateSettings, resetAllDemoData } = useData();
   const { toast } = useToast();
 
   const [form, setForm] = useState(settings);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
 
-  const loadApiSettings = useCallback(async () => {
+  const loadApiSettings = useCallback(async (force = false) => {
     if (!isApiSession) return;
     setLoading(true);
     try {
-      const data = await getSettingsApi();
+      const data = await getSettingsApi({ force: force === true });
       setForm(data);
+      hydrateSettings(data);
     } catch (err) {
       toast.error(err?.message || 'Không thể tải cấu hình hệ thống từ API.');
     } finally {
       setLoading(false);
     }
-  }, [isApiSession, toast]);
+  }, [isApiSession, hydrateSettings, toast]);
 
   useEffect(() => {
     if (!isApiSession) return undefined;
     let active = true;
     getSettingsApi()
       .then((data) => {
-        if (active) setForm(data);
+        if (active) {
+          setForm(data);
+          hydrateSettings(data);
+        }
       })
       .catch((err) => {
         if (active) toast.error(err?.message || 'Không thể tải cấu hình hệ thống từ API.');
@@ -44,7 +48,7 @@ export default function AdminSettings() {
     return () => {
       active = false;
     };
-  }, [isApiSession, toast]);
+  }, [isApiSession, hydrateSettings, toast]);
 
   const handleSave = async (e) => {
     e.preventDefault();
@@ -91,7 +95,7 @@ export default function AdminSettings() {
           isApiSession ? (
             <button
               type="button"
-              onClick={loadApiSettings}
+              onClick={() => loadApiSettings(true)}
               disabled={loading}
               className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-sm font-medium cursor-pointer"
             >

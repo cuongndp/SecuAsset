@@ -97,11 +97,11 @@ export default function AdminDepartments() {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, [managerDropdownOpen]);
 
-  const loadApiDepartments = useCallback(async () => {
+  const loadApiDepartments = useCallback(async (force = false) => {
     if (!isApiSession) return;
     setLoadingList(true);
     try {
-      const list = await getDepartmentsApi({ search, status: statusFilter });
+      const list = await getDepartmentsApi({ search, status: statusFilter, force: force === true });
       setApiDepartments(list);
     } catch (err) {
       toast.error(err?.message || 'Không thể tải danh sách phòng ban từ API.');
@@ -363,7 +363,7 @@ export default function AdminDepartments() {
             {isApiSession && (
               <button
                 type="button"
-                onClick={loadApiDepartments}
+                onClick={() => loadApiDepartments(true)}
                 className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-sm font-medium cursor-pointer"
               >
                 <RefreshCw className={`w-4 h-4 ${loadingList ? 'animate-spin' : ''}`} />

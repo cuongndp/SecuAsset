@@ -1,4 +1,5 @@
 import { authorizedFetch } from './authService';
+import { cachedFetch, invalidateClientCacheByPrefix } from './clientCache';
 
 const API_BASE = '/api/settings';
 
@@ -45,10 +46,16 @@ function mapSettings(s) {
   };
 }
 
-export async function getSettingsApi() {
-  const res = await authorizedFetch(API_BASE);
-  const json = await parseApiJson(res, 'Không thể tải cấu hình hệ thống.');
-  return mapSettings(json.data);
+export async function getSettingsApi({ force = false } = {}) {
+  return cachedFetch(
+    'settings:system',
+    async () => {
+      const res = await authorizedFetch(API_BASE);
+      const json = await parseApiJson(res, 'Không thể tải cấu hình hệ thống.');
+      return mapSettings(json.data);
+    },
+    { force }
+  );
 }
 
 export async function updateSettingsApi(payload) {
@@ -76,5 +83,6 @@ export async function updateSettingsApi(payload) {
     }),
   });
   const json = await parseApiJson(res, 'Không thể lưu cấu hình hệ thống.');
+  invalidateClientCacheByPrefix('settings:');
   return { item: mapSettings(json.data), message: json.message };
 }

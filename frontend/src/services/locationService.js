@@ -1,4 +1,5 @@
 import { authorizedFetch } from './authService';
+import { cachedFetch, invalidateClientCacheByPrefix } from './clientCache';
 
 const API_BASE = '/api/locations';
 
@@ -56,22 +57,39 @@ function buildSavePayload(payload) {
   };
 }
 
-export async function getLocationsApi({ search = '', areaType = 'ALL', status = 'ALL' } = {}) {
+export async function getLocationsApi({
+  search = '',
+  areaType = 'ALL',
+  status = 'ALL',
+  force = false,
+} = {}) {
   const params = new URLSearchParams();
   if (search.trim()) params.set('search', search.trim());
   if (areaType && areaType !== 'ALL') params.set('areaType', areaType);
   if (status && status !== 'ALL') params.set('status', status);
 
   const qs = params.toString();
-  const res = await authorizedFetch(qs ? `${API_BASE}?${qs}` : API_BASE);
-  const json = await parseApiJson(res, 'Không thể tải danh sách vị trí.');
-  return (json.data || []).map(mapLocation);
+  return cachedFetch(
+    `locations:list:${qs || 'all'}`,
+    async () => {
+      const res = await authorizedFetch(qs ? `${API_BASE}?${qs}` : API_BASE);
+      const json = await parseApiJson(res, 'Không thể tải danh sách vị trí.');
+      return (json.data || []).map(mapLocation);
+    },
+    { force }
+  );
 }
 
-export async function getLocationByIdApi(id) {
-  const res = await authorizedFetch(`${API_BASE}/${id}`);
-  const json = await parseApiJson(res, 'Không thể tải chi tiết vị trí.');
-  return mapLocation(json.data);
+export async function getLocationByIdApi(id, { force = false } = {}) {
+  return cachedFetch(
+    `locations:id:${id}`,
+    async () => {
+      const res = await authorizedFetch(`${API_BASE}/${id}`);
+      const json = await parseApiJson(res, 'Không thể tải chi tiết vị trí.');
+      return mapLocation(json.data);
+    },
+    { force }
+  );
 }
 
 export async function createLocationApi(payload) {
@@ -81,6 +99,7 @@ export async function createLocationApi(payload) {
     body: JSON.stringify(buildSavePayload(payload)),
   });
   const json = await parseApiJson(res, 'Không thể thêm vị trí mới.');
+  invalidateClientCacheByPrefix('locations:');
   return { item: mapLocation(json.data), message: json.message };
 }
 
@@ -91,6 +110,7 @@ export async function updateLocationApi(id, payload) {
     body: JSON.stringify(buildSavePayload(payload)),
   });
   const json = await parseApiJson(res, 'Không thể cập nhật vị trí.');
+  invalidateClientCacheByPrefix('locations:');
   return { item: mapLocation(json.data), message: json.message };
 }
 
@@ -99,5 +119,6 @@ export async function deleteLocationApi(id) {
     method: 'DELETE',
   });
   const json = await parseApiJson(res, 'Không thể xóa vị trí.');
+  invalidateClientCacheByPrefix('locations:');
   return json.message;
 }

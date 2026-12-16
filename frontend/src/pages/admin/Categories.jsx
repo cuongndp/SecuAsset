@@ -44,11 +44,11 @@ export default function AdminCategories() {
   const [submitting, setSubmitting] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState(null);
 
-  const loadApiCategories = useCallback(async () => {
+  const loadApiCategories = useCallback(async (force = false) => {
     if (!isApiSession) return;
     setLoadingList(true);
     try {
-      const list = await getCategoriesApi({ search, status: statusFilter });
+      const list = await getCategoriesApi({ search, status: statusFilter, force: force === true });
       setApiCategories(list);
     } catch (err) {
       toast.error(err?.message || 'Không thể tải danh sách danh mục từ API.');
@@ -290,7 +290,7 @@ export default function AdminCategories() {
             {isApiSession && (
               <button
                 type="button"
-                onClick={loadApiCategories}
+                onClick={() => loadApiCategories(true)}
                 disabled={loadingList}
                 className="inline-flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-sm font-medium cursor-pointer"
               >
