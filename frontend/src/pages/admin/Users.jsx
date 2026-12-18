@@ -65,7 +65,7 @@ export default function AdminUsers() {
       });
       setApiUsers(list);
     } catch (err) {
-      toast.error(err?.message || 'Không thể tải danh sách tài khoản từ API.');
+      toast.error(err?.message || 'Không thể tải danh sách tài khoản.');
     } finally {
       setLoadingList(false);
     }
@@ -393,7 +393,7 @@ export default function AdminUsers() {
           <button
             type="button"
             onClick={() => openEditModal(row)}
-            className="p-1.5 rounded-lg text-slate-600 hover:text-blue-700 hover:bg-blue-50 cursor-pointer"
+            className="p-1.5 rounded-sm text-slate-600 hover:text-blue-700 hover:bg-blue-50 cursor-pointer"
             title="Chỉnh sửa"
           >
             <Pencil className="w-4 h-4" />
@@ -401,7 +401,7 @@ export default function AdminUsers() {
           <button
             type="button"
             onClick={() => handleToggleLock(row)}
-            className={`p-1.5 rounded-lg cursor-pointer ${
+            className={`p-1.5 rounded-sm cursor-pointer ${
               row.status === 'ACTIVE'
                 ? 'text-amber-600 hover:bg-amber-50'
                 : 'text-emerald-600 hover:bg-emerald-50'
@@ -419,7 +419,7 @@ export default function AdminUsers() {
               }
               setDeleteTarget(row);
             }}
-            className="p-1.5 rounded-lg text-slate-500 hover:text-red-600 hover:bg-red-50 cursor-pointer"
+            className="p-1.5 rounded-sm text-slate-500 hover:text-red-600 hover:bg-red-50 cursor-pointer"
             title="Xóa tài khoản"
           >
             <Trash2 className="w-4 h-4" />
@@ -433,11 +433,7 @@ export default function AdminUsers() {
     <div className="space-y-6">
       <PageHeader
         title="Quản lý Tài khoản Người dùng"
-        description={
-          isApiSession
-            ? 'Danh sách tài khoản đang đồng bộ trực tiếp từ Backend API (/api/users).'
-            : 'Thêm mới, cập nhật thông tin, gán phòng ban, khóa/mở khóa và quản lý danh sách tài khoản truy cập SecuAM.'
-        }
+        description="Thêm mới, cập nhật thông tin, gán phòng ban và quản lý trạng thái tài khoản truy cập hệ thống."
         actions={
           <>
             {isApiSession && (
@@ -445,7 +441,7 @@ export default function AdminUsers() {
                 type="button"
                 onClick={loadApiUsers}
                 disabled={loadingList}
-                className="inline-flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-sm font-medium cursor-pointer"
+                className="inline-flex items-center gap-2 px-3 py-2 rounded-sm border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-sm font-medium cursor-pointer"
               >
                 <RefreshCw className={`w-4 h-4 ${loadingList ? 'animate-spin' : ''}`} />
                 Làm mới
@@ -454,7 +450,7 @@ export default function AdminUsers() {
             <button
               type="button"
               onClick={openCreateModal}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-sm font-medium shadow-xs cursor-pointer"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-sm bg-blue-700 hover:bg-blue-800 text-white text-sm font-medium cursor-pointer"
             >
               <Plus className="w-4 h-4" />
               Thêm tài khoản
@@ -475,7 +471,7 @@ export default function AdminUsers() {
             <select
               value={roleFilter}
               onChange={(e) => setRoleFilter(e.target.value)}
-              className="px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg outline-none"
+              className="px-3 py-2 text-sm bg-white border border-slate-300 rounded-sm outline-none"
             >
               <option value="ALL">Tất cả vai trò</option>
               {roles.map((r) => (
@@ -487,7 +483,7 @@ export default function AdminUsers() {
             <select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
-              className="px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg outline-none"
+              className="px-3 py-2 text-sm bg-white border border-slate-300 rounded-sm outline-none"
             >
               <option value="ALL">Tất cả trạng thái</option>
               <option value="ACTIVE">Đang hoạt động</option>
@@ -501,17 +497,13 @@ export default function AdminUsers() {
         isOpen={modalOpen}
         onClose={() => setModalOpen(false)}
         title={editingUser ? `Chỉnh sửa tài khoản ${editingUser.fullName}` : 'Thêm tài khoản mới'}
-        subtitle={
-          isApiSession && !editingUser
-            ? 'Tạo tài khoản mới trực tiếp qua API POST /api/users.'
-            : 'Phân bổ vai trò và phòng ban cho nhân sự trong hệ thống.'
-        }
+        subtitle="Phân bổ vai trò và phòng ban cho nhân sự trong hệ thống."
         footer={
           <>
             <button
               type="button"
               onClick={() => setModalOpen(false)}
-              className="px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 cursor-pointer"
+              className="px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-sm hover:bg-slate-50 cursor-pointer"
             >
               Hủy
             </button>
@@ -519,7 +511,7 @@ export default function AdminUsers() {
               type="submit"
               form="user-form"
               disabled={submitting}
-              className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-blue-700 hover:bg-blue-800 disabled:opacity-60 rounded-lg cursor-pointer"
+              className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-blue-700 hover:bg-blue-800 disabled:opacity-60 rounded-sm cursor-pointer"
             >
               {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
               {editingUser ? 'Lưu thay đổi' : 'Tạo tài khoản'}

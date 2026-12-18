@@ -66,7 +66,7 @@ export default function ManagerAssetAssignments() {
       const list = await getAssignmentsApi(search);
       setApiAssignments(list);
     } catch (err) {
-      toast.error(err?.message || 'Không thể tải danh sách phiếu cấp phát từ API.');
+      toast.error(err?.message || 'Không thể tải danh sách phiếu cấp phát.');
     } finally {
       setLoadingList(false);
     }
@@ -256,7 +256,7 @@ export default function ManagerAssetAssignments() {
         <button
           type="button"
           onClick={() => setHandoverPreview(r)}
-          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-blue-50 text-slate-700 hover:text-blue-700 text-xs font-medium cursor-pointer"
+          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-sm bg-slate-100 hover:bg-blue-50 text-slate-700 hover:text-blue-700 text-xs font-medium cursor-pointer"
         >
           <FileText className="w-3.5 h-3.5" />
           Xem phiếu
@@ -283,7 +283,7 @@ export default function ManagerAssetAssignments() {
                   loadFormOptions();
                 }}
                 disabled={loadingList}
-                className="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-sm font-medium cursor-pointer disabled:opacity-50"
+                className="inline-flex items-center gap-2 px-3 py-2 rounded-sm bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-sm font-medium cursor-pointer disabled:opacity-50"
               >
                 <RefreshCw className={`w-4 h-4 ${loadingList ? 'animate-spin' : ''}`} />
                 Làm mới
@@ -293,7 +293,7 @@ export default function ManagerAssetAssignments() {
               type="button"
               onClick={openModal}
               disabled={availableAssets.length === 0}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 disabled:opacity-50 text-white text-sm font-medium shadow-xs cursor-pointer"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-sm bg-blue-700 hover:bg-blue-800 disabled:opacity-50 text-white text-sm font-medium cursor-pointer"
             >
               <Plus className="w-4 h-4" />
               Lập phiếu cấp phát
@@ -323,7 +323,7 @@ export default function ManagerAssetAssignments() {
               type="button"
               onClick={() => setModalOpen(false)}
               disabled={submitting}
-              className="px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-lg cursor-pointer disabled:opacity-50"
+              className="px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-sm cursor-pointer disabled:opacity-50"
             >
               Hủy
             </button>
@@ -331,7 +331,7 @@ export default function ManagerAssetAssignments() {
               type="submit"
               form="assign-form"
               disabled={submitting}
-              className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-blue-700 hover:bg-blue-800 rounded-lg cursor-pointer disabled:opacity-50"
+              className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-blue-700 hover:bg-blue-800 rounded-sm cursor-pointer disabled:opacity-50"
             >
               {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
               Xác nhận cấp phát
@@ -433,7 +433,7 @@ export default function ManagerAssetAssignments() {
             <button
               type="button"
               onClick={() => window.print()}
-              className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-blue-700 hover:bg-blue-800 rounded-lg cursor-pointer no-print"
+              className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-blue-700 hover:bg-blue-800 rounded-sm cursor-pointer no-print"
             >
               <Printer className="w-4 h-4" />
               In biên bản bàn giao
@@ -443,9 +443,9 @@ export default function ManagerAssetAssignments() {
       >
         {handoverPreview && (
           <div className="space-y-4 text-sm text-slate-800">
-            <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between">
+            <div className="p-4 rounded-sm bg-slate-50 border border-slate-200 flex items-center justify-between">
               <div>
-                <div className="text-xs uppercase font-bold text-blue-700">SecuAM Enterprise</div>
+                <div className="text-xs uppercase font-bold text-blue-700">Hệ thống Quản lý Tài sản SecuAM</div>
                 <div className="text-base font-bold text-slate-900">PHIẾU BÀN GIAO THIẾT BỊ AN NINH</div>
               </div>
               <div className="text-right text-xs text-slate-500">
@@ -455,11 +455,11 @@ export default function ManagerAssetAssignments() {
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-              <div className="p-3 rounded-lg border border-slate-200">
+              <div className="p-3 rounded-sm border border-slate-200">
                 <div className="text-slate-500">Bên giao (Quản lý tài sản)</div>
                 <div className="font-bold text-slate-900 mt-1">{handoverPreview.assignedBy}</div>
               </div>
-              <div className="p-3 rounded-lg border border-slate-200">
+              <div className="p-3 rounded-sm border border-slate-200">
                 <div className="text-slate-500">Bên nhận (Nhân viên / Phòng ban)</div>
                 <div className="font-bold text-slate-900 mt-1">
                   {handoverPreview.employeeName || previewEmp?.fullName || '—'} —{' '}
@@ -468,7 +468,7 @@ export default function ManagerAssetAssignments() {
               </div>
             </div>
 
-            <div className="p-4 rounded-xl border border-slate-200 space-y-2 text-xs">
+            <div className="p-4 rounded-sm border border-slate-200 space-y-2 text-xs">
               <div>
                 <strong>Mã tài sản:</strong> {handoverPreview.assetCode || previewAsset?.code || '—'}
               </div>

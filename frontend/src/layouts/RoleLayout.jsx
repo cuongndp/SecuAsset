@@ -11,7 +11,6 @@ import { getThemeConfig } from '../utils/themeConfig';
 export function RoleLayout({
   menuItems = [],
   roleTitle,
-  roleSubtitle,
   homePath,
   profilePath,
   extraRouteTitles = {},
@@ -68,8 +67,6 @@ export function RoleLayout({
     <div className={`min-h-screen flex text-slate-900 transition-colors duration-200 ${theme.pageBg}`}>
       <Sidebar
         menuItems={menuItems}
-        roleTitle={roleTitle}
-        roleSubtitle={roleSubtitle}
         collapsed={collapsed}
         onToggleCollapse={() =>
           setCollapseOverride({ base: defaultCollapsed, value: !collapsed })
@@ -81,15 +78,15 @@ export function RoleLayout({
 
       <div className="flex-1 flex flex-col min-w-0">
         <Header
-          pageTitle={currentInfo.label}
+          workspaceTitle={roleTitle}
           onOpenMobileMenu={() => setMobileOpen(true)}
           profilePath={profilePath}
           themeCode={theme.id}
         />
 
-        <main className="flex-1 p-4 sm:p-6 max-w-[1600px] w-full mx-auto">
+        <main className="flex-1 p-4 sm:p-5 max-w-[1600px] w-full mx-auto">
           {settings?.showBreadcrumb !== false && (
-            <div className="mb-4 no-print">
+            <div className="mb-2.5 no-print">
               <Breadcrumb items={breadcrumbItems} homePath={homePath} />
             </div>
           )}

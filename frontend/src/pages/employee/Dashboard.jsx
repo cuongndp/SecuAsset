@@ -64,61 +64,36 @@ export default function EmployeeDashboard() {
   }, [myAssets, maintenanceSchedules, notifications, currentUser]);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <PageHeader
         title={`Xin chào, ${currentUser?.fullName || 'Nhân viên'}`}
-        description="Theo dõi thiết bị an ninh được bàn giao, xác nhận nhận tài sản và gửi yêu cầu hỗ trợ kỹ thuật."
         actions={
           <Link
             to="/employee/report-damage"
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-sm font-medium shadow-xs"
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-sm bg-blue-700 hover:bg-blue-800 text-white text-xs font-medium"
           >
-            <AlertTriangle className="w-4 h-4" />
+            <AlertTriangle className="w-3.5 h-3.5" />
             Báo hỏng thiết bị
           </Link>
         }
       />
 
-      {/* 4 Required KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        <StatCard
-          title="Tổng tài sản được cấp"
-          value={myAssets.length}
-          subtitle="Thiết bị thuộc trách nhiệm quản lý"
-          icon={Package}
-          tone="navy"
-        />
-        <StatCard
-          title="Tài sản đang sử dụng"
-          value={inUseCount}
-          subtitle="Đang vận hành bình thường"
-          icon={PackageCheck}
-          tone="blue"
-        />
-        <StatCard
-          title="Yêu cầu đang xử lý"
-          value={processingReqCount}
-          subtitle="Chờ tiếp nhận / Đang sửa chữa"
-          icon={Clock}
-          tone="amber"
-        />
-        <StatCard
-          title="Yêu cầu đã hoàn thành"
-          value={completedReqCount}
-          subtitle="Đã xử lý và nghiệm thu"
-          icon={CheckCircle2}
-          tone="emerald"
-        />
+      {/* 4 KPI Cards */}
+      <div className="grid grid-cols-2 xl:grid-cols-4 gap-3.5">
+        <StatCard title="Tài sản đang giữ" value={myAssets.length} icon={Package} tone="navy" />
+        <StatCard title="Đang sử dụng" value={inUseCount} icon={PackageCheck} tone="blue" />
+        <StatCard title="Yêu cầu đang xử lý" value={processingReqCount} icon={Clock} tone="amber" />
+        <StatCard title="Đã hoàn thành" value={completedReqCount} icon={CheckCircle2} tone="emerald" />
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
         {/* Recent Assets */}
-        <div className="lg:col-span-7 bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
-          <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
-            <h3 className="text-base font-bold text-slate-900">Tài sản được cấp gần đây</h3>
+        <div className="lg:col-span-7 bg-white rounded-sm border border-slate-200 overflow-hidden">
+          <div className="px-4 py-3 border-b border-slate-200 flex items-center justify-between">
+            <h3 className="text-sm font-semibold text-slate-900">Tài sản được cấp gần đây</h3>
             <Link
               to="/employee/my-assets"
-              className="inline-flex items-center gap-1 text-xs font-semibold text-blue-700 hover:text-blue-800"
+              className="inline-flex items-center gap-1 text-xs font-medium text-blue-700 hover:text-blue-800"
             >
               Xem tất cả
               <ArrowRight className="w-3.5 h-3.5" />
@@ -126,7 +101,7 @@ export default function EmployeeDashboard() {
           </div>
           <div className="divide-y divide-slate-100">
             {myAssets.length === 0 ? (
-              <div className="p-8 text-center text-sm text-slate-500">Bạn chưa được cấp phát thiết bị nào.</div>
+              <div className="p-6 text-center text-xs text-slate-500">Bạn chưa được cấp phát thiết bị nào.</div>
             ) : (
               myAssets.slice(0, 5).map((asset) => {
                 const st = ASSET_STATUS_META[asset.status] || ASSET_STATUS_META.IN_USE;
@@ -135,19 +110,19 @@ export default function EmployeeDashboard() {
                   <Link
                     key={asset.id}
                     to={`/employee/my-assets/${asset.id}`}
-                    className="p-4 flex items-center justify-between gap-4 hover:bg-blue-50/40 transition-colors"
+                    className="px-4 py-3 flex items-center justify-between gap-4 hover:bg-slate-50 transition-colors"
                   >
                     <div className="flex items-center gap-3 min-w-0">
                       <img
                         src={asset.image}
                         alt={asset.name}
-                        className="w-14 h-10 object-cover rounded-lg border border-slate-200 shrink-0"
+                        className="w-12 h-9 object-cover rounded border border-slate-200 shrink-0"
                       />
                       <div className="min-w-0">
-                        <div className="font-semibold text-sm text-slate-900 truncate">{asset.name}</div>
+                        <div className="font-medium text-sm text-slate-900 truncate">{asset.name}</div>
                         <div className="text-xs text-slate-500 mt-0.5 truncate">
                           <span className="font-mono text-blue-700 font-semibold">{asset.code}</span> •{' '}
-                          {locMap[asset.locationId] || '—'} • Nhận: {formatDateVN(asset.assignedDate)}
+                          {locMap[asset.locationId] || '—'} • {formatDateVN(asset.assignedDate)}
                         </div>
                       </div>
                     </div>
@@ -165,24 +140,24 @@ export default function EmployeeDashboard() {
         </div>
 
         {/* Maintenance & Handover Notifications */}
-        <div className="lg:col-span-5 bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
-          <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+        <div className="lg:col-span-5 bg-white rounded-sm border border-slate-200 overflow-hidden">
+          <div className="px-4 py-3 border-b border-slate-200 flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Bell className="w-4 h-4 text-blue-700" />
-              <h3 className="text-base font-bold text-slate-900">Thông báo bảo trì & bàn giao</h3>
+              <h3 className="text-sm font-semibold text-slate-900">Thông báo & lịch bảo trì</h3>
             </div>
             <Link
               to="/employee/my-requests"
-              className="text-xs font-semibold text-blue-700 hover:text-blue-800"
+              className="text-xs font-medium text-blue-700 hover:text-blue-800"
             >
-              Xác nhận ngay
+              Xác nhận
             </Link>
           </div>
-          <div className="p-4 space-y-3">
+          <div className="p-3.5 space-y-2.5">
             {myAlerts.pendingHandover.map((asset) => (
               <div
                 key={`hd-${asset.id}`}
-                className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs space-y-1"
+                className="p-3.5 rounded-sm bg-amber-50 border border-amber-200 text-xs space-y-1"
               >
                 <div className="font-bold text-amber-900">
                   Chờ xác nhận bàn giao: {asset.code}
@@ -202,7 +177,7 @@ export default function EmployeeDashboard() {
             {myAlerts.upcomingMnt.map((mnt) => (
               <div
                 key={mnt.id}
-                className="p-3.5 rounded-xl bg-blue-50 border border-blue-200 text-xs space-y-1"
+                className="p-3.5 rounded-sm bg-blue-50 border border-blue-200 text-xs space-y-1"
               >
                 <div className="font-bold text-blue-900">Lịch bảo trì: {mnt.title}</div>
                 <p className="text-blue-800">
@@ -212,7 +187,7 @@ export default function EmployeeDashboard() {
             ))}
 
             {myAlerts.myNotifs.slice(0, 4).map((ntf) => (
-              <div key={ntf.id} className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+              <div key={ntf.id} className="p-3 rounded-sm bg-slate-50 border border-slate-200 text-xs">
                 <div className="font-semibold text-slate-900">{ntf.title}</div>
                 <p className="text-slate-600 mt-0.5">{ntf.message}</p>
                 <span className="text-[11px] text-slate-400 mt-1 block">{ntf.time}</span>

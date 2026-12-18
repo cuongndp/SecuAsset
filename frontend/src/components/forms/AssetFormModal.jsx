@@ -169,7 +169,7 @@ export function AssetFormModal({
             type="button"
             onClick={onClose}
             disabled={submitting}
-            className="px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 cursor-pointer disabled:opacity-50"
+            className="px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-sm hover:bg-slate-50 cursor-pointer disabled:opacity-50"
           >
             Hủy bỏ
           </button>
@@ -177,7 +177,7 @@ export function AssetFormModal({
             type="submit"
             form="asset-form-modal"
             disabled={uploadingImage || submitting}
-            className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-blue-700 hover:bg-blue-800 rounded-lg shadow-xs cursor-pointer disabled:opacity-50"
+            className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-blue-700 hover:bg-blue-800 rounded-sm cursor-pointer disabled:opacity-50"
           >
             {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
             {initialAsset ? 'Lưu cập nhật' : 'Lưu tài sản'}
@@ -186,19 +186,19 @@ export function AssetFormModal({
       }
     >
       <form id="asset-form-modal" onSubmit={handleSave} className="space-y-4">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-center p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-center p-3.5 rounded-sm bg-slate-50 border border-slate-200">
           <img
             src={previewImage}
             alt="Xem trước thiết bị"
-            className="w-full h-28 object-cover rounded-lg border border-slate-200 bg-white"
+            className="w-full h-28 object-cover rounded border border-slate-200 bg-white"
           />
           <div className="md:col-span-2 space-y-2">
             <div className="text-xs font-semibold text-slate-700">Hình ảnh thiết bị</div>
             <p className="text-xs text-slate-500">
-              Hệ thống tự động gán ảnh minh họa theo danh mục hoặc bạn có thể tải ảnh thực tế lên (tối đa 5MB).
+              Chọn ảnh thiết bị thực tế (tối đa 5MB) hoặc dùng ảnh mặc định theo danh mục.
             </p>
             <div className="flex flex-wrap items-center gap-2">
-              <label className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-white border border-slate-300 rounded-lg hover:bg-slate-100 cursor-pointer">
+              <label className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-white border border-slate-300 rounded-sm hover:bg-slate-100 cursor-pointer">
                 {uploadingImage && <Loader2 className="w-3.5 h-3.5 animate-spin text-blue-700" />}
                 {uploadingImage ? 'Đang tải lên...' : 'Tải ảnh thiết bị'}
                 <input
@@ -228,7 +228,7 @@ export function AssetFormModal({
               type="text"
               value={form.code}
               onChange={(e) => handleChange('code', e.target.value)}
-              placeholder="VD: CAM-2026-015"
+              placeholder="CAM-2026-015"
               className={inputClassName(Boolean(errors.code))}
             />
           </FormField>
@@ -238,7 +238,7 @@ export function AssetFormModal({
               type="text"
               value={form.name}
               onChange={(e) => handleChange('name', e.target.value)}
-              placeholder="VD: Camera IP AI Dome 4MP"
+              placeholder="Camera IP Dome 4MP"
               className={inputClassName(Boolean(errors.name))}
             />
           </FormField>
@@ -276,7 +276,7 @@ export function AssetFormModal({
               type="text"
               value={form.brand}
               onChange={(e) => handleChange('brand', e.target.value)}
-              placeholder="VD: Hikvision, Axis, Cisco..."
+              placeholder="Hikvision, Axis..."
               className={inputClassName(Boolean(errors.brand))}
             />
           </FormField>
@@ -286,7 +286,7 @@ export function AssetFormModal({
               type="text"
               value={form.model}
               onChange={(e) => handleChange('model', e.target.value)}
-              placeholder="VD: DS-2CD2143G2-I"
+              placeholder="DS-2CD2143G2-I"
               className={inputClassName()}
             />
           </FormField>
@@ -296,7 +296,7 @@ export function AssetFormModal({
               type="text"
               value={form.serialNumber}
               onChange={(e) => handleChange('serialNumber', e.target.value)}
-              placeholder="VD: SN-88291042"
+              placeholder="SN-88291042"
               className={inputClassName(Boolean(errors.serialNumber))}
             />
           </FormField>
@@ -308,7 +308,7 @@ export function AssetFormModal({
               step="10000"
               value={form.value}
               onChange={(e) => handleChange('value', e.target.value)}
-              placeholder="VD: 12500000"
+              placeholder="0"
               className={inputClassName(Boolean(errors.value))}
             />
           </FormField>

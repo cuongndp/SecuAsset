@@ -56,7 +56,7 @@ export default function ManagerAssetReturns() {
       const list = await getReturnsApi(search);
       setApiReturns(list);
     } catch (err) {
-      toast.error(err?.message || 'Không thể tải lịch sử thu hồi từ API.');
+      toast.error(err?.message || 'Không thể tải lịch sử thu hồi.');
     } finally {
       setLoadingList(false);
     }
@@ -201,7 +201,7 @@ export default function ManagerAssetReturns() {
         <button
           type="button"
           onClick={() => openReturnModal(r)}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-semibold cursor-pointer"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-semibold cursor-pointer"
         >
           <RotateCcw className="w-3.5 h-3.5" />
           Thu hồi
@@ -268,9 +268,9 @@ export default function ManagerAssetReturns() {
                 loadApiReturns();
               }}
               disabled={loadingList}
-              className="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-sm font-medium cursor-pointer disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-medium cursor-pointer disabled:opacity-50"
             >
-              <RefreshCw className={`w-4 h-4 ${loadingList ? 'animate-spin' : ''}`} />
+              <RefreshCw className={`w-3.5 h-3.5 ${loadingList ? 'animate-spin' : ''}`} />
               Làm mới
             </button>
           ) : null
@@ -278,7 +278,7 @@ export default function ManagerAssetReturns() {
       />
 
       <div className="space-y-3">
-        <h3 className="text-sm font-bold uppercase tracking-wide text-slate-600">
+        <h3 className="text-sm font-semibold text-slate-800">
           1. Danh sách tài sản đang được cấp phát ({filteredAssigned.length})
         </h3>
         <DataTable
@@ -292,7 +292,7 @@ export default function ManagerAssetReturns() {
       </div>
 
       <div className="space-y-3">
-        <h3 className="text-sm font-bold uppercase tracking-wide text-slate-600">
+        <h3 className="text-sm font-semibold text-slate-800">
           2. Lịch sử thu hồi tài sản ({returnsList.length})
         </h3>
         <DataTable
@@ -313,7 +313,7 @@ export default function ManagerAssetReturns() {
               type="button"
               onClick={() => setReturnTarget(null)}
               disabled={submitting}
-              className="px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-lg cursor-pointer disabled:opacity-50"
+              className="px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-sm cursor-pointer disabled:opacity-50"
             >
               Hủy
             </button>
@@ -321,7 +321,7 @@ export default function ManagerAssetReturns() {
               type="submit"
               form="return-form"
               disabled={submitting}
-              className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-blue-700 hover:bg-blue-800 rounded-lg cursor-pointer disabled:opacity-50"
+              className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-blue-700 hover:bg-blue-800 rounded-sm cursor-pointer disabled:opacity-50"
             >
               {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
               Xác nhận thu hồi

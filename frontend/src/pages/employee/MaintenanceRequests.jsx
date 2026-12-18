@@ -151,7 +151,7 @@ export default function EmployeeMaintenanceRequests() {
         <button
           type="button"
           onClick={() => setDetailReq(r)}
-          className="p-1.5 rounded-lg text-slate-500 hover:text-blue-700 hover:bg-blue-50 cursor-pointer"
+          className="p-1.5 rounded-sm text-slate-500 hover:text-blue-700 hover:bg-blue-50 cursor-pointer"
           title="Xem chi tiết & phản hồi"
         >
           <Eye className="w-4 h-4" />
@@ -170,7 +170,7 @@ export default function EmployeeMaintenanceRequests() {
             type="button"
             onClick={openCreateModal}
             disabled={myAssets.length === 0}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 disabled:opacity-50 text-white text-sm font-medium cursor-pointer"
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-sm bg-blue-700 hover:bg-blue-800 disabled:opacity-50 text-white text-sm font-medium cursor-pointer"
           >
             <Plus className="w-4 h-4" />
             Gửi yêu cầu mới
@@ -188,7 +188,7 @@ export default function EmployeeMaintenanceRequests() {
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg outline-none"
+            className="px-3 py-2 text-sm bg-white border border-slate-300 rounded-sm outline-none"
           >
             <option value="ALL">Tất cả trạng thái</option>
             {Object.entries(REQUEST_STATUS_META).map(([k, v]) => (
@@ -210,14 +210,14 @@ export default function EmployeeMaintenanceRequests() {
             <button
               type="button"
               onClick={() => setModalOpen(false)}
-              className="px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-lg cursor-pointer"
+              className="px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-sm cursor-pointer"
             >
               Hủy
             </button>
             <button
               type="submit"
               form="emp-mnt-form"
-              className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-blue-700 hover:bg-blue-800 rounded-lg cursor-pointer"
+              className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-blue-700 hover:bg-blue-800 rounded-sm cursor-pointer"
             >
               <Wrench className="w-4 h-4" />
               Gửi yêu cầu
@@ -295,7 +295,7 @@ export default function EmployeeMaintenanceRequests() {
       >
         {detailReq && (
           <div className="space-y-3 text-xs text-slate-700">
-            <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
+            <div className="p-3.5 rounded-sm bg-slate-50 border border-slate-200 space-y-1.5">
               <div>
                 <strong>Thiết bị:</strong> {assetMap[detailReq.assetId]?.code} —{' '}
                 {assetMap[detailReq.assetId]?.name}
@@ -313,7 +313,7 @@ export default function EmployeeMaintenanceRequests() {
                 <strong>Cập nhật lần cuối:</strong> {detailReq.updatedAt}
               </div>
             </div>
-            <div className="p-3.5 rounded-xl bg-blue-50 border border-blue-200 space-y-1.5">
+            <div className="p-3.5 rounded-sm bg-blue-50 border border-blue-200 space-y-1.5">
               <div className="font-bold text-blue-900">Phản hồi từ Quản lý tài sản</div>
               <div>{detailReq.managerNote || 'Chưa có phản hồi từ quản lý.'}</div>
               {detailReq.resolution && (

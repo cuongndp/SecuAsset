@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Area,
   AreaChart,
@@ -10,16 +10,22 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { Download, FileSpreadsheet, FileText } from 'lucide-react';
+import { Download, FileSpreadsheet, FileText, RefreshCw } from 'lucide-react';
+import { useAuth } from '../../hooks/useAuth';
 import { useData } from '../../hooks/useData';
 import { useToast } from '../../hooks/useToast';
+import { getCategoriesApi } from '../../services/categoryService';
+import { getLocationsApi } from '../../services/locationService';
+import { getAssetReportApi } from '../../services/reportService';
 import { PageHeader } from '../../components/common/PageHeader';
 import { StatCard } from '../../components/dashboard/StatCard';
 import { Badge } from '../../components/common/Badge';
+import { LoadingState } from '../../components/common/LoadingState';
 import { ASSET_STATUS_META, formatCurrencyVND, formatDateVN } from '../../utils/formatters';
 import { exportToExcelCSV, exportToPrintablePDF } from '../../utils/exporters';
 
 export default function ManagerReports() {
+  const { isApiSession } = useAuth();
   const { assets, categories, locations, maintenanceSchedules, assignments, returns } = useData();
   const { toast } = useToast();
 
@@ -28,67 +34,161 @@ export default function ManagerReports() {
   const [categoryFilter, setCategoryFilter] = useState('ALL');
   const [locationFilter, setLocationFilter] = useState('ALL');
 
-  const categoryMap = useMemo(() => Object.fromEntries(categories.map((c) => [c.id, c.name])), [categories]);
-  const locationMap = useMemo(() => Object.fromEntries(locations.map((l) => [l.id, l.name])), [locations]);
+  const [apiCategories, setApiCategories] = useState([]);
+  const [apiLocations, setApiLocations] = useState([]);
+  const [apiReport, setApiReport] = useState(null);
+  const [loading, setLoading] = useState(false);
 
-  const filteredAssets = useMemo(() => {
-    return assets.filter((a) => {
+  useEffect(() => {
+    if (!isApiSession) return undefined;
+    let active = true;
+    Promise.all([
+      getCategoriesApi({ status: 'ALL' }),
+      getLocationsApi({ status: 'ALL' }),
+    ])
+      .then(([cats, locs]) => {
+        if (!active) return;
+        setApiCategories(cats);
+        setApiLocations(locs);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [isApiSession]);
+
+  const loadApiReport = useCallback(async () => {
+    if (!isApiSession) return;
+    setLoading(true);
+    try {
+      const data = await getAssetReportApi({
+        startDate,
+        endDate,
+        categoryId: categoryFilter,
+        locationId: locationFilter,
+      });
+      setApiReport(data);
+    } catch (err) {
+      toast.error(err?.message || 'Không thể tải dữ liệu báo cáo tài sản.');
+    } finally {
+      setLoading(false);
+    }
+  }, [isApiSession, startDate, endDate, categoryFilter, locationFilter, toast]);
+
+  useEffect(() => {
+    if (!isApiSession) return undefined;
+    const timer = setTimeout(() => {
+      loadApiReport();
+    }, 150);
+    return () => clearTimeout(timer);
+  }, [isApiSession, loadApiReport]);
+
+  const categoriesList = isApiSession ? apiCategories : categories;
+  const locationsList = isApiSession ? apiLocations : locations;
+
+  const categoryMap = useMemo(
+    () => Object.fromEntries(categoriesList.map((c) => [String(c.id), c.name])),
+    [categoriesList]
+  );
+  const locationMap = useMemo(
+    () => Object.fromEntries(locationsList.map((l) => [String(l.id), l.name])),
+    [locationsList]
+  );
+
+  const offlineReport = useMemo(() => {
+    const filtered = assets.filter((a) => {
       const matchCat = categoryFilter === 'ALL' || a.categoryId === categoryFilter;
       const matchLoc = locationFilter === 'ALL' || a.locationId === locationFilter;
       const matchStart = !startDate || (a.purchaseDate && a.purchaseDate >= startDate);
       const matchEnd = !endDate || (a.purchaseDate && a.purchaseDate <= endDate);
       return matchCat && matchLoc && matchStart && matchEnd;
     });
-  }, [assets, categoryFilter, locationFilter, startDate, endDate]);
 
-  const totalValue = useMemo(
-    () => filteredAssets.reduce((sum, a) => sum + Number(a.value || 0), 0),
-    [filteredAssets]
-  );
-  const totalMaintenanceCost = useMemo(
-    () => maintenanceSchedules.reduce((sum, m) => sum + Number(m.cost || 0), 0),
-    [maintenanceSchedules]
-  );
+    const totalVal = filtered.reduce((sum, a) => sum + Number(a.value || 0), 0);
+    const totalMntCost = maintenanceSchedules.reduce((sum, m) => sum + Number(m.cost || 0), 0);
 
-  const byCategory = useMemo(
-    () =>
-      categories.map((c) => ({
+    const byStatusMap = {};
+    filtered.forEach((a) => {
+      byStatusMap[a.status] = (byStatusMap[a.status] || 0) + 1;
+    });
+
+    const timelineMap = {};
+    filtered.forEach((a) => {
+      const ym = (a.purchaseDate || '2026-01').slice(0, 7);
+      timelineMap[ym] = (timelineMap[ym] || 0) + 1;
+    });
+
+    return {
+      totalFilteredAssets: filtered.length,
+      totalValue: totalVal,
+      maintenanceScheduleCount: maintenanceSchedules.length,
+      totalMaintenanceCost: totalMntCost,
+      assignmentCount: assignments.length,
+      returnCount: returns.length,
+      byCategory: categories.map((c) => ({
         name: c.name,
-        count: filteredAssets.filter((a) => a.categoryId === c.id).length,
+        count: filtered.filter((a) => a.categoryId === c.id).length,
       })),
-    [categories, filteredAssets]
-  );
-
-  const byLocation = useMemo(
-    () =>
-      locations.map((l) => ({
+      byLocation: locations.map((l) => ({
         name: l.code,
         fullName: l.name,
-        count: filteredAssets.filter((a) => a.locationId === l.id).length,
+        count: filtered.filter((a) => a.locationId === l.id).length,
       })),
-    [locations, filteredAssets]
-  );
+      byStatus: byStatusMap,
+      timeline: Object.entries(timelineMap)
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([month, count]) => ({ month, count })),
+      assets: filtered.map((a) => ({
+        id: a.id,
+        code: a.code,
+        name: a.name,
+        categoryName: categoryMap[String(a.categoryId)] || '—',
+        locationName: locationMap[String(a.locationId)] || '—',
+        purchaseDate: a.purchaseDate,
+        value: Number(a.value || 0),
+        status: a.status,
+      })),
+    };
+  }, [
+    assets,
+    categories,
+    locations,
+    maintenanceSchedules,
+    assignments,
+    returns,
+    categoryFilter,
+    locationFilter,
+    startDate,
+    endDate,
+    categoryMap,
+    locationMap,
+  ]);
 
-  const timelineData = useMemo(() => {
-    const map = {};
-    filteredAssets.forEach((a) => {
-      const ym = (a.purchaseDate || '2026-01').slice(0, 7);
-      map[ym] = (map[ym] || 0) + 1;
-    });
-    return Object.entries(map)
-      .sort(([a], [b]) => a.localeCompare(b))
-      .map(([month, count]) => ({ month, count }));
-  }, [filteredAssets]);
+  const report = isApiSession
+    ? apiReport || {
+        totalFilteredAssets: 0,
+        totalValue: 0,
+        maintenanceScheduleCount: 0,
+        totalMaintenanceCost: 0,
+        assignmentCount: 0,
+        returnCount: 0,
+        byCategory: [],
+        byLocation: [],
+        byStatus: {},
+        timeline: [],
+        assets: [],
+      }
+    : offlineReport;
 
   const handleExportExcel = () => {
     exportToExcelCSV({
       filename: `Bao-cao-tai-san-SecuAM-${new Date().toISOString().slice(0, 10)}`,
       headers: ['Mã tài sản', 'Tên thiết bị', 'Danh mục', 'Vị trí', 'Ngày mua', 'Giá trị (VND)', 'Tình trạng'],
-      rows: filteredAssets.map((a) => [
+      rows: report.assets.map((a) => [
         a.code,
         a.name,
-        categoryMap[a.categoryId] || '',
-        locationMap[a.locationId] || '',
+        a.categoryName,
+        a.locationName,
         formatDateVN(a.purchaseDate),
         a.value,
         ASSET_STATUS_META[a.status]?.label || a.status,
@@ -100,21 +200,21 @@ export default function ManagerReports() {
   const handleExportPDF = () => {
     const opened = exportToPrintablePDF({
       title: 'BÁO CÁO THỐNG KÊ TÀI SẢN & THIẾT BỊ AN NINH',
-      subtitle: `Phạm vi: ${categoryFilter === 'ALL' ? 'Tất cả danh mục' : categoryMap[categoryFilter]} | ${
-        locationFilter === 'ALL' ? 'Tất cả vị trí' : locationMap[locationFilter]
+      subtitle: `Phạm vi: ${categoryFilter === 'ALL' ? 'Tất cả danh mục' : categoryMap[String(categoryFilter)] || 'Danh mục'} | ${
+        locationFilter === 'ALL' ? 'Tất cả vị trí' : locationMap[String(locationFilter)] || 'Vị trí'
       }`,
       summaryItems: [
-        { label: 'Tổng tài sản lọc', value: filteredAssets.length },
-        { label: 'Tổng giá trị', value: formatCurrencyVND(totalValue) },
-        { label: 'Phiếu bảo trì', value: maintenanceSchedules.length },
-        { label: 'Cấp phát / Thu hồi', value: `${assignments.length} / ${returns.length}` },
+        { label: 'Tổng tài sản lọc', value: report.totalFilteredAssets },
+        { label: 'Tổng giá trị', value: formatCurrencyVND(report.totalValue) },
+        { label: 'Phiếu bảo trì', value: report.maintenanceScheduleCount },
+        { label: 'Cấp phát / Thu hồi', value: `${report.assignmentCount} / ${report.returnCount}` },
       ],
       headers: ['Mã tài sản', 'Tên thiết bị', 'Danh mục', 'Vị trí', 'Ngày mua', 'Giá trị', 'Tình trạng'],
-      rows: filteredAssets.map((a) => [
+      rows: report.assets.map((a) => [
         a.code,
         a.name,
-        categoryMap[a.categoryId] || '—',
-        locationMap[a.locationId] || '—',
+        a.categoryName,
+        a.locationName,
         formatDateVN(a.purchaseDate),
         formatCurrencyVND(a.value),
         ASSET_STATUS_META[a.status]?.label || a.status,
@@ -131,23 +231,33 @@ export default function ManagerReports() {
     <div className="space-y-6">
       <PageHeader
         title="Báo cáo & Thống kê Tài sản"
-        description="Phân tích cơ cấu tài sản theo danh mục, vị trí, tình trạng, thời gian, chi phí bảo trì và xuất file Excel/PDF."
         actions={
           <div className="flex flex-wrap items-center gap-2">
+            {isApiSession && (
+              <button
+                type="button"
+                onClick={loadApiReport}
+                disabled={loading}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-medium cursor-pointer disabled:opacity-50"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+                Làm mới
+              </button>
+            )}
             <button
               type="button"
               onClick={handleExportExcel}
-              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-sm bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium cursor-pointer"
             >
-              <FileSpreadsheet className="w-4 h-4" />
+              <FileSpreadsheet className="w-3.5 h-3.5" />
               Xuất Excel
             </button>
             <button
               type="button"
               onClick={handleExportPDF}
-              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#0b1f3a] hover:bg-slate-800 text-white text-sm font-medium cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-sm bg-[#0b1f3a] hover:bg-slate-800 text-white text-xs font-medium cursor-pointer"
             >
-              <FileText className="w-4 h-4" />
+              <FileText className="w-3.5 h-3.5" />
               Xuất PDF
             </button>
           </div>
@@ -155,14 +265,14 @@ export default function ManagerReports() {
       />
 
       {/* Filters */}
-      <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-xs flex flex-wrap items-end gap-3">
+      <div className="bg-white rounded-sm border border-slate-200 p-4 flex flex-wrap items-end gap-3">
         <div>
           <label className="block text-[11px] font-semibold text-slate-500 mb-1">Từ ngày mua</label>
           <input
             type="date"
             value={startDate}
             onChange={(e) => setStartDate(e.target.value)}
-            className="px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg outline-none"
+            className="px-3 py-2 text-sm bg-white border border-slate-300 rounded-sm outline-none"
           />
         </div>
         <div>
@@ -171,7 +281,7 @@ export default function ManagerReports() {
             type="date"
             value={endDate}
             onChange={(e) => setEndDate(e.target.value)}
-            className="px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg outline-none"
+            className="px-3 py-2 text-sm bg-white border border-slate-300 rounded-sm outline-none"
           />
         </div>
         <div>
@@ -179,10 +289,10 @@ export default function ManagerReports() {
           <select
             value={categoryFilter}
             onChange={(e) => setCategoryFilter(e.target.value)}
-            className="px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg outline-none"
+            className="px-3 py-2 text-sm bg-white border border-slate-300 rounded-sm outline-none"
           >
             <option value="ALL">Tất cả danh mục</option>
-            {categories.map((c) => (
+            {categoriesList.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name}
               </option>
@@ -194,10 +304,10 @@ export default function ManagerReports() {
           <select
             value={locationFilter}
             onChange={(e) => setLocationFilter(e.target.value)}
-            className="px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg outline-none"
+            className="px-3 py-2 text-sm bg-white border border-slate-300 rounded-sm outline-none"
           >
             <option value="ALL">Tất cả vị trí</option>
-            {locations.map((l) => (
+            {locationsList.map((l) => (
               <option key={l.id} value={l.id}>
                 {l.name}
               </option>
@@ -213,100 +323,104 @@ export default function ManagerReports() {
               setCategoryFilter('ALL');
               setLocationFilter('ALL');
             }}
-            className="px-3 py-2 text-xs font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg cursor-pointer"
+            className="px-3 py-2 text-xs font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-sm cursor-pointer"
           >
             Đặt lại bộ lọc
           </button>
         )}
       </div>
 
-      {/* KPIs */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <StatCard title="Tổng tài sản theo lọc" value={filteredAssets.length} tone="navy" icon={Download} />
-        <StatCard title="Tổng giá trị đầu tư" value={formatCurrencyVND(totalValue)} tone="blue" />
-        <StatCard
-          title="Chi phí bảo trì ghi nhận"
-          value={formatCurrencyVND(totalMaintenanceCost)}
-          subtitle={`${maintenanceSchedules.length} phiếu bảo trì`}
-          tone="amber"
-        />
-        <StatCard
-          title="Cấp phát / Thu hồi"
-          value={`${assignments.length} / ${returns.length}`}
-          subtitle="Tổng lượt luân chuyển"
-          tone="emerald"
-        />
-      </div>
-
-      {/* Charts */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs">
-          <h3 className="text-base font-bold text-slate-900 mb-1">Thống kê tài sản theo danh mục</h3>
-          <p className="text-xs text-slate-500 mb-4">Số lượng thiết bị theo nhóm danh mục đã lọc</p>
-          <div className="h-64">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={byCategory} margin={{ top: 10, right: 10, left: -20, bottom: 25 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                <XAxis dataKey="name" tick={{ fontSize: 10 }} interval={0} angle={-15} textAnchor="end" height={50} />
-                <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
-                <Tooltip />
-                <Bar dataKey="count" fill="#1d4ed8" radius={[6, 6, 0, 0]} maxBarSize={40} />
-              </BarChart>
-            </ResponsiveContainer>
+      {isApiSession && loading && !apiReport ? (
+        <LoadingState message="Đang tổng hợp dữ liệu báo cáo..." />
+      ) : (
+        <>
+          {/* KPIs */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <StatCard title="Tổng tài sản theo lọc" value={report.totalFilteredAssets} tone="navy" icon={Download} />
+            <StatCard title="Tổng giá trị đầu tư" value={formatCurrencyVND(report.totalValue)} tone="blue" />
+            <StatCard
+              title="Chi phí bảo trì ghi nhận"
+              value={formatCurrencyVND(report.totalMaintenanceCost)}
+              subtitle={`${report.maintenanceScheduleCount} phiếu bảo trì`}
+              tone="amber"
+            />
+            <StatCard
+              title="Cấp phát / Thu hồi"
+              value={`${report.assignmentCount} / ${report.returnCount}`}
+              subtitle="Tổng lượt luân chuyển"
+              tone="emerald"
+            />
           </div>
-        </div>
 
-        <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs">
-          <h3 className="text-base font-bold text-slate-900 mb-1">Tài sản tiếp nhận theo thời gian</h3>
-          <p className="text-xs text-slate-500 mb-4">Biến động số lượng thiết bị trang bị theo tháng</p>
-          <div className="h-64">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={timelineData} margin={{ top: 10, right: 16, left: -20, bottom: 10 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                <XAxis dataKey="month" tick={{ fontSize: 11 }} />
-                <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
-                <Tooltip />
-                <Area type="monotone" dataKey="count" stroke="#1d4ed8" fill="#bfdbfe" strokeWidth={2} />
-              </AreaChart>
-            </ResponsiveContainer>
-          </div>
-        </div>
-      </div>
-
-      {/* Location & Status summary */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs">
-          <h3 className="text-base font-bold text-slate-900 mb-3">Thống kê theo vị trí lưu trữ</h3>
-          <div className="divide-y divide-slate-100 text-sm">
-            {byLocation.map((loc) => (
-              <div key={loc.name} className="py-2.5 flex items-center justify-between">
-                <div>
-                  <span className="font-medium text-slate-800">{loc.fullName}</span>
-                  <span className="ml-2 text-xs font-mono text-slate-400">({loc.name})</span>
-                </div>
-                <Badge tone="blue">{loc.count} thiết bị</Badge>
+          {/* Charts */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div className="bg-white rounded-sm border border-slate-200 p-4">
+              <h3 className="text-sm font-semibold text-slate-900 mb-3">Tài sản theo danh mục</h3>
+              <div className="h-48">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={report.byCategory} margin={{ top: 8, right: 10, left: -20, bottom: 20 }}>
+                    <CartesianGrid vertical={false} stroke="#e2e8f0" />
+                    <XAxis dataKey="name" tick={{ fontSize: 10 }} interval={0} angle={-12} textAnchor="end" height={44} />
+                    <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
+                    <Tooltip />
+                    <Bar dataKey="count" fill="#1d4ed8" radius={[1, 1, 0, 0]} maxBarSize={34} />
+                  </BarChart>
+                </ResponsiveContainer>
               </div>
-            ))}
-          </div>
-        </div>
+            </div>
 
-        <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs">
-          <h3 className="text-base font-bold text-slate-900 mb-3">Thống kê theo tình trạng thiết bị</h3>
-          <div className="divide-y divide-slate-100 text-sm">
-            {Object.entries(ASSET_STATUS_META).map(([key, meta]) => {
-              const count = filteredAssets.filter((a) => a.status === key).length;
-              return (
-                <div key={key} className="py-2.5 flex items-center justify-between">
-                  <Badge tone={meta.tone} dot>
-                    {meta.label}
-                  </Badge>
-                  <span className="font-bold text-slate-900">{count} tài sản</span>
-                </div>
-              );
-            })}
+            <div className="bg-white rounded-sm border border-slate-200 p-4">
+              <h3 className="text-sm font-semibold text-slate-900 mb-3">Tiếp nhận theo thời gian</h3>
+              <div className="h-48">
+                <ResponsiveContainer width="100%" height="100%">
+                  <AreaChart data={report.timeline} margin={{ top: 8, right: 16, left: -20, bottom: 8 }}>
+                    <CartesianGrid vertical={false} stroke="#e2e8f0" />
+                    <XAxis dataKey="month" tick={{ fontSize: 11 }} />
+                    <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
+                    <Tooltip />
+                    <Area type="monotone" dataKey="count" stroke="#1d4ed8" fill="#bfdbfe" strokeWidth={2} />
+                  </AreaChart>
+                </ResponsiveContainer>
+              </div>
+            </div>
           </div>
-        </div>
-      </div>
+
+          {/* Location & Status summary */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div className="bg-white rounded-sm border border-slate-200 p-4">
+              <h3 className="text-sm font-semibold text-slate-900 mb-3">Theo vị trí lưu trữ</h3>
+              <div className="divide-y divide-slate-100 text-sm">
+                {report.byLocation.map((loc) => (
+                  <div key={loc.name} className="py-2.5 flex items-center justify-between">
+                    <div>
+                      <span className="font-medium text-slate-800">{loc.fullName}</span>
+                      <span className="ml-2 text-xs font-mono text-slate-400">({loc.name})</span>
+                    </div>
+                    <Badge tone="blue">{loc.count} thiết bị</Badge>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="bg-white rounded-sm border border-slate-200 p-4">
+              <h3 className="text-sm font-semibold text-slate-900 mb-3">Theo tình trạng thiết bị</h3>
+              <div className="divide-y divide-slate-100 text-sm">
+                {Object.entries(ASSET_STATUS_META).map(([key, meta]) => {
+                  const count = report.byStatus[key] || 0;
+                  return (
+                    <div key={key} className="py-2.5 flex items-center justify-between">
+                      <Badge tone={meta.tone} dot>
+                        {meta.label}
+                      </Badge>
+                      <span className="font-semibold text-slate-900 tabular-nums">{count} tài sản</span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        </>
+      )}
     </div>
   );
 }

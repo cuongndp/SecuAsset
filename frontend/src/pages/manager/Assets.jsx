@@ -74,7 +74,7 @@ export default function ManagerAssets() {
       });
       setApiAssets(list);
     } catch (err) {
-      toast.error(err?.message || 'Không thể tải danh sách tài sản từ API.');
+      toast.error(err?.message || 'Không thể tải danh sách tài sản.');
     } finally {
       setLoadingList(false);
     }
@@ -189,7 +189,7 @@ export default function ManagerAssets() {
           <img
             src={row.image}
             alt={row.name}
-            className="w-14 h-10 object-cover rounded-lg border border-slate-200 shrink-0 bg-slate-100"
+            className="w-14 h-10 object-cover rounded-sm border border-slate-200 shrink-0 bg-slate-100"
           />
           <div className="min-w-0">
             <button
@@ -269,7 +269,7 @@ export default function ManagerAssets() {
           <button
             type="button"
             onClick={() => openQrPreview(r)}
-            className="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 cursor-pointer"
+            className="p-1.5 rounded-sm text-slate-500 hover:text-slate-900 hover:bg-slate-100 cursor-pointer"
             title="Xem mã QR"
           >
             <QrCode className="w-4 h-4" />
@@ -277,7 +277,7 @@ export default function ManagerAssets() {
           <button
             type="button"
             onClick={() => navigate(`/manager/assets/${r.id}`)}
-            className="p-1.5 rounded-lg text-slate-500 hover:text-blue-700 hover:bg-blue-50 cursor-pointer"
+            className="p-1.5 rounded-sm text-slate-500 hover:text-blue-700 hover:bg-blue-50 cursor-pointer"
             title="Xem chi tiết"
           >
             <Eye className="w-4 h-4" />
@@ -285,7 +285,7 @@ export default function ManagerAssets() {
           <button
             type="button"
             onClick={() => openEdit(r)}
-            className="p-1.5 rounded-lg text-slate-500 hover:text-blue-700 hover:bg-blue-50 cursor-pointer"
+            className="p-1.5 rounded-sm text-slate-500 hover:text-blue-700 hover:bg-blue-50 cursor-pointer"
             title="Chỉnh sửa"
           >
             <Pencil className="w-4 h-4" />
@@ -293,7 +293,7 @@ export default function ManagerAssets() {
           <button
             type="button"
             onClick={() => setDeleteTarget(r)}
-            className="p-1.5 rounded-lg text-slate-500 hover:text-red-600 hover:bg-red-50 cursor-pointer"
+            className="p-1.5 rounded-sm text-slate-500 hover:text-red-600 hover:bg-red-50 cursor-pointer"
             title="Xóa tài sản"
           >
             <Trash2 className="w-4 h-4" />
@@ -315,7 +315,7 @@ export default function ManagerAssets() {
                 type="button"
                 onClick={loadApiAssets}
                 disabled={loadingList}
-                className="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-sm font-medium cursor-pointer disabled:opacity-50"
+                className="inline-flex items-center gap-2 px-3 py-2 rounded-sm bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-sm font-medium cursor-pointer disabled:opacity-50"
               >
                 <RefreshCw className={`w-4 h-4 ${loadingList ? 'animate-spin' : ''}`} />
                 Làm mới
@@ -324,7 +324,7 @@ export default function ManagerAssets() {
             <button
               type="button"
               onClick={() => openCreate(true)}
-              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white border border-slate-300 hover:bg-slate-50 text-slate-800 text-sm font-medium cursor-pointer"
+              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-sm bg-white border border-slate-300 hover:bg-slate-50 text-slate-800 text-sm font-medium cursor-pointer"
             >
               <PackagePlus className="w-4 h-4 text-blue-700" />
               Tiếp nhận tài sản
@@ -332,7 +332,7 @@ export default function ManagerAssets() {
             <button
               type="button"
               onClick={() => openCreate(false)}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-sm font-medium shadow-xs cursor-pointer"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-sm bg-blue-700 hover:bg-blue-800 text-white text-sm font-medium cursor-pointer"
             >
               <Plus className="w-4 h-4" />
               Thêm tài sản
@@ -353,7 +353,7 @@ export default function ManagerAssets() {
             <select
               value={categoryFilter}
               onChange={(e) => setCategoryFilter(e.target.value)}
-              className="px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg outline-none"
+              className="px-3 py-2 text-sm bg-white border border-slate-300 rounded-sm outline-none"
             >
               <option value="ALL">Tất cả danh mục</option>
               {categoriesList.map((c) => (
@@ -365,7 +365,7 @@ export default function ManagerAssets() {
             <select
               value={locationFilter}
               onChange={(e) => setLocationFilter(e.target.value)}
-              className="px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg outline-none"
+              className="px-3 py-2 text-sm bg-white border border-slate-300 rounded-sm outline-none"
             >
               <option value="ALL">Tất cả vị trí</option>
               {locationsList.map((l) => (
@@ -377,7 +377,7 @@ export default function ManagerAssets() {
             <select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
-              className="px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg outline-none"
+              className="px-3 py-2 text-sm bg-white border border-slate-300 rounded-sm outline-none"
             >
               <option value="ALL">Tất cả tình trạng</option>
               {Object.entries(ASSET_STATUS_META).map(([k, v]) => (
@@ -429,7 +429,7 @@ export default function ManagerAssets() {
             <button
               type="button"
               onClick={() => window.print()}
-              className="px-4 py-2 text-xs font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded-lg cursor-pointer no-print"
+              className="px-4 py-2 text-xs font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded-sm cursor-pointer no-print"
             >
               In tem QR thiết bị
             </button>

@@ -31,7 +31,7 @@ export default function EmployeeAssetDetails() {
 
   if (!asset) {
     return (
-      <div className="bg-white rounded-xl border border-slate-200 p-6">
+      <div className="bg-white rounded-sm border border-slate-200 p-6">
         <EmptyState
           title="Không tìm thấy thiết bị"
           description="Thiết bị này không thuộc danh sách tài sản được cấp phát cho bạn."
@@ -39,7 +39,7 @@ export default function EmployeeAssetDetails() {
             <button
               type="button"
               onClick={() => navigate('/employee/my-assets')}
-              className="px-4 py-2 rounded-lg bg-blue-700 text-white text-sm font-medium cursor-pointer"
+              className="px-4 py-2 rounded-sm bg-blue-700 text-white text-sm font-medium cursor-pointer"
             >
               Quay lại Tài sản của tôi
             </button>
@@ -62,7 +62,7 @@ export default function EmployeeAssetDetails() {
             <button
               type="button"
               onClick={() => navigate('/employee/my-assets')}
-              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white border border-slate-300 text-slate-700 text-sm font-medium cursor-pointer"
+              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-sm bg-white border border-slate-300 text-slate-700 text-sm font-medium cursor-pointer"
             >
               <ArrowLeft className="w-4 h-4" />
               Quay lại
@@ -74,7 +74,7 @@ export default function EmployeeAssetDetails() {
                   confirmAssetHandover(asset.id, currentUser);
                   toast.success(`Đã xác nhận nhận tài sản ${asset.code}.`);
                 }}
-                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium cursor-pointer"
+                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-sm bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium cursor-pointer"
               >
                 <CheckCircle2 className="w-4 h-4" />
                 Xác nhận đã nhận
@@ -83,7 +83,7 @@ export default function EmployeeAssetDetails() {
             <button
               type="button"
               onClick={() => navigate(`/employee/report-damage?assetId=${asset.id}`)}
-              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-sm font-medium cursor-pointer"
+              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-sm bg-blue-700 hover:bg-blue-800 text-white text-sm font-medium cursor-pointer"
             >
               <AlertTriangle className="w-4 h-4" />
               Báo hỏng thiết bị này
@@ -94,11 +94,11 @@ export default function EmployeeAssetDetails() {
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="space-y-6">
-          <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs space-y-4">
+          <div className="bg-white rounded-sm border border-slate-200 p-5 space-y-4">
             <img
               src={asset.image}
               alt={asset.name}
-              className="w-full h-44 object-cover rounded-xl border border-slate-200"
+              className="w-full h-44 object-cover rounded-sm border border-slate-200"
             />
             <div className="flex flex-wrap gap-2">
               <Badge tone={stMeta.tone} dot>
@@ -109,7 +109,7 @@ export default function EmployeeAssetDetails() {
             <p className="text-xs text-slate-600 leading-relaxed">{asset.description}</p>
           </div>
 
-          <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs flex flex-col items-center">
+          <div className="bg-white rounded-sm border border-slate-200 p-5 flex flex-col items-center">
             <h3 className="text-sm font-bold text-slate-900 mb-3">Mã QR thiết bị</h3>
             <QRCodeDisplay
               value={`SECUAM|${asset.code}|${asset.serialNumber}`}
@@ -120,7 +120,7 @@ export default function EmployeeAssetDetails() {
         </div>
 
         <div className="lg:col-span-2 space-y-6">
-          <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs">
+          <div className="bg-white rounded-sm border border-slate-200 p-5">
             <h3 className="text-base font-bold text-slate-900 mb-4 pb-3 border-b border-slate-100">
               Thông số thiết bị được bàn giao
             </h3>
@@ -135,7 +135,7 @@ export default function EmployeeAssetDetails() {
             </div>
           </div>
 
-          <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs">
+          <div className="bg-white rounded-sm border border-slate-200 p-5">
             <h3 className="text-base font-bold text-slate-900 mb-4 pb-3 border-b border-slate-100">
               Lịch sử bàn giao & xử lý
             </h3>
@@ -162,8 +162,8 @@ export default function EmployeeAssetDetails() {
 
 function DetailCell({ label, value, mono = false }) {
   return (
-    <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">
-      <div className="text-[11px] font-medium text-slate-500 uppercase">{label}</div>
+    <div className="p-3 rounded-sm bg-slate-50 border border-slate-100">
+      <div className="text-[11px] font-medium text-slate-500">{label}</div>
       <div className={`mt-1 text-sm font-semibold text-slate-900 ${mono ? 'font-mono' : ''}`}>{value}</div>
     </div>
   );

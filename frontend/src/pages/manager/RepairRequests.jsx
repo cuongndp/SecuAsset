@@ -38,7 +38,7 @@ export default function ManagerRepairRequests() {
       const list = await getRepairRequestsApi({ search, status: statusFilter });
       setApiRequests(list);
     } catch (err) {
-      toast.error(err?.message || 'Không thể tải danh sách yêu cầu sửa chữa từ API.');
+      toast.error(err?.message || 'Không thể tải danh sách yêu cầu sửa chữa.');
     } finally {
       setLoadingList(false);
     }
@@ -238,7 +238,7 @@ export default function ManagerRepairRequests() {
           <button
             type="button"
             onClick={() => openActionModal(r, 'VIEW')}
-            className="p-1.5 rounded-lg text-slate-500 hover:text-blue-700 hover:bg-blue-50 cursor-pointer"
+            className="p-1.5 rounded-sm text-slate-500 hover:text-blue-700 hover:bg-blue-50 cursor-pointer"
             title="Xem chi tiết"
           >
             <Eye className="w-4 h-4" />
@@ -248,7 +248,7 @@ export default function ManagerRepairRequests() {
               <button
                 type="button"
                 onClick={() => handleQuickStatus(r, 'APPROVED')}
-                className="p-1.5 rounded-lg text-blue-700 hover:bg-blue-50 cursor-pointer"
+                className="p-1.5 rounded-sm text-blue-700 hover:bg-blue-50 cursor-pointer"
                 title="Tiếp nhận yêu cầu"
               >
                 <Check className="w-4 h-4" />
@@ -256,7 +256,7 @@ export default function ManagerRepairRequests() {
               <button
                 type="button"
                 onClick={() => openActionModal(r, 'REJECT')}
-                className="p-1.5 rounded-lg text-red-600 hover:bg-red-50 cursor-pointer"
+                className="p-1.5 rounded-sm text-red-600 hover:bg-red-50 cursor-pointer"
                 title="Từ chối yêu cầu"
               >
                 <XCircle className="w-4 h-4" />
@@ -267,7 +267,7 @@ export default function ManagerRepairRequests() {
             <button
               type="button"
               onClick={() => handleQuickStatus(r, 'IN_PROGRESS')}
-              className="p-1.5 rounded-lg text-indigo-600 hover:bg-indigo-50 cursor-pointer"
+              className="p-1.5 rounded-sm text-indigo-600 hover:bg-indigo-50 cursor-pointer"
               title="Chuyển sang Đang xử lý"
             >
               <Play className="w-4 h-4" />
@@ -277,7 +277,7 @@ export default function ManagerRepairRequests() {
             <button
               type="button"
               onClick={() => openActionModal(r, 'COMPLETE')}
-              className="p-1.5 rounded-lg text-emerald-600 hover:bg-emerald-50 cursor-pointer"
+              className="p-1.5 rounded-sm text-emerald-600 hover:bg-emerald-50 cursor-pointer"
               title="Hoàn thành & ghi kết quả"
             >
               <CheckCircle2 className="w-4 h-4" />
@@ -299,7 +299,7 @@ export default function ManagerRepairRequests() {
               type="button"
               onClick={loadApiRequests}
               disabled={loadingList}
-              className="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-sm font-medium cursor-pointer disabled:opacity-50"
+              className="inline-flex items-center gap-2 px-3 py-2 rounded-sm bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-sm font-medium cursor-pointer disabled:opacity-50"
             >
               <RefreshCw className={`w-4 h-4 ${loadingList ? 'animate-spin' : ''}`} />
               Làm mới
@@ -319,7 +319,7 @@ export default function ManagerRepairRequests() {
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg outline-none"
+            className="px-3 py-2 text-sm bg-white border border-slate-300 rounded-sm outline-none"
           >
             <option value="ALL">Tất cả trạng thái</option>
             {Object.entries(REQUEST_STATUS_META).map(([k, v]) => (
@@ -354,7 +354,7 @@ export default function ManagerRepairRequests() {
                 setSelectedReq(null);
                 setActionMode(null);
               }}
-              className="px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-lg cursor-pointer"
+              className="px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-sm cursor-pointer"
             >
               Đóng
             </button>
@@ -367,7 +367,7 @@ export default function ManagerRepairRequests() {
                   setSelectedReq(null);
                   setActionMode(null);
                 }}
-                className="px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-lg cursor-pointer disabled:opacity-50"
+                className="px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-sm cursor-pointer disabled:opacity-50"
               >
                 Hủy
               </button>
@@ -375,7 +375,7 @@ export default function ManagerRepairRequests() {
                 type="submit"
                 form="req-action-form"
                 disabled={submitting}
-                className={`inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white rounded-lg cursor-pointer disabled:opacity-50 ${
+                className={`inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white rounded-sm cursor-pointer disabled:opacity-50 ${
                   actionMode === 'REJECT' ? 'bg-red-600 hover:bg-red-700' : 'bg-emerald-600 hover:bg-emerald-700'
                 }`}
               >
@@ -388,7 +388,7 @@ export default function ManagerRepairRequests() {
       >
         {selectedReq && (
           <div className="space-y-4 text-sm">
-            <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2 text-xs">
+            <div className="p-4 rounded-sm bg-slate-50 border border-slate-200 space-y-2 text-xs">
               <div>
                 <strong>Thiết bị:</strong>{' '}
                 {selectedReq.assetCode || assetMap[String(selectedReq.assetId)]?.code || '—'} —{' '}
@@ -411,7 +411,7 @@ export default function ManagerRepairRequests() {
                   <img
                     src={selectedReq.imageUrl}
                     alt="Ảnh sự cố"
-                    className="max-h-44 rounded-lg border border-slate-200 object-cover bg-white"
+                    className="max-h-44 rounded-sm border border-slate-200 object-cover bg-white"
                   />
                 </div>
               )}

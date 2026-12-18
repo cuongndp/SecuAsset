@@ -104,7 +104,7 @@ export default function AdminDepartments() {
       const list = await getDepartmentsApi({ search, status: statusFilter, force: force === true });
       setApiDepartments(list);
     } catch (err) {
-      toast.error(err?.message || 'Không thể tải danh sách phòng ban từ API.');
+      toast.error(err?.message || 'Không thể tải danh sách phòng ban.');
     } finally {
       setLoadingList(false);
     }
@@ -296,7 +296,7 @@ export default function AdminDepartments() {
           <button
             type="button"
             onClick={() => openViewMembers(r)}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 text-xs font-semibold cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-sm bg-blue-50 text-blue-700 hover:bg-blue-100 text-xs font-semibold cursor-pointer"
           >
             <Users className="w-3.5 h-3.5" />
             {count} nhân viên
@@ -323,7 +323,7 @@ export default function AdminDepartments() {
           <button
             type="button"
             onClick={() => openViewMembers(r)}
-            className="p-1.5 rounded-lg text-slate-500 hover:text-blue-700 hover:bg-blue-50 cursor-pointer"
+            className="p-1.5 rounded-sm text-slate-500 hover:text-blue-700 hover:bg-blue-50 cursor-pointer"
             title="Xem danh sách nhân viên"
           >
             <Eye className="w-4 h-4" />
@@ -331,7 +331,7 @@ export default function AdminDepartments() {
           <button
             type="button"
             onClick={() => openEdit(r)}
-            className="p-1.5 rounded-lg text-slate-500 hover:text-blue-700 hover:bg-blue-50 cursor-pointer"
+            className="p-1.5 rounded-sm text-slate-500 hover:text-blue-700 hover:bg-blue-50 cursor-pointer"
             title="Chỉnh sửa"
           >
             <Pencil className="w-4 h-4" />
@@ -339,7 +339,7 @@ export default function AdminDepartments() {
           <button
             type="button"
             onClick={() => setDeleteTarget(r)}
-            className="p-1.5 rounded-lg text-slate-500 hover:text-red-600 hover:bg-red-50 cursor-pointer"
+            className="p-1.5 rounded-sm text-slate-500 hover:text-red-600 hover:bg-red-50 cursor-pointer"
             title="Xóa phòng ban"
           >
             <Trash2 className="w-4 h-4" />
@@ -353,27 +353,23 @@ export default function AdminDepartments() {
     <div className="space-y-6">
       <PageHeader
         title="Quản lý Phòng ban"
-        description={
-          isApiSession
-            ? 'Đang kết nối trực tiếp Backend API (/api/departments) với SQL Server.'
-            : 'Quản lý cơ cấu phòng ban, người phụ trách và xem danh sách nhân viên trực thuộc.'
-        }
+        description="Quản lý cơ cấu phòng ban, người phụ trách và danh sách nhân sự trực thuộc."
         actions={
           <>
             {isApiSession && (
               <button
                 type="button"
                 onClick={() => loadApiDepartments(true)}
-                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-sm font-medium cursor-pointer"
+                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-sm bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-sm font-medium cursor-pointer"
               >
                 <RefreshCw className={`w-4 h-4 ${loadingList ? 'animate-spin' : ''}`} />
-                Tải lại
+                Làm mới
               </button>
             )}
             <button
               type="button"
               onClick={openCreate}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-sm font-medium cursor-pointer"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-sm bg-blue-700 hover:bg-blue-800 text-white text-sm font-medium cursor-pointer"
             >
               <Plus className="w-4 h-4" />
               Thêm phòng ban
@@ -393,7 +389,7 @@ export default function AdminDepartments() {
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg outline-none"
+            className="px-3 py-2 text-sm bg-white border border-slate-300 rounded-sm outline-none"
           >
             <option value="ALL">Tất cả trạng thái</option>
             <option value="ACTIVE">Đang hoạt động</option>
@@ -412,7 +408,7 @@ export default function AdminDepartments() {
             <button
               type="button"
               onClick={() => setModalOpen(false)}
-              className="px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-lg cursor-pointer"
+              className="px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-sm cursor-pointer"
             >
               Hủy
             </button>
@@ -420,7 +416,7 @@ export default function AdminDepartments() {
               type="submit"
               form="dept-form"
               disabled={submitting}
-              className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-blue-700 hover:bg-blue-800 disabled:opacity-60 rounded-lg cursor-pointer"
+              className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-blue-700 hover:bg-blue-800 disabled:opacity-60 rounded-sm cursor-pointer"
             >
               {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
               {editingDept ? 'Lưu thay đổi' : 'Thêm phòng ban'}
@@ -496,7 +492,7 @@ export default function AdminDepartments() {
               </div>
 
               {managerDropdownOpen && (
-                <div className="absolute z-30 left-0 right-0 mt-1 bg-white border border-slate-200 rounded-xl shadow-lg max-h-56 overflow-y-auto py-1">
+                <div className="absolute z-30 left-0 right-0 mt-1 bg-white border border-slate-200 rounded-sm shadow-lg max-h-56 overflow-y-auto py-1">
                   {isApiSession && loadingManagers && managerSource.length === 0 ? (
                     <div className="flex items-center gap-2 px-3 py-2.5 text-xs text-slate-500">
                       <Loader2 className="w-3.5 h-3.5 animate-spin" />

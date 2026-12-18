@@ -92,7 +92,7 @@ export function exportToPrintablePDF({ title, subtitle, summaryItems = [], heade
       <tbody>${tbody}</tbody>
     </table>
     <div class="footer">
-      <span>SecuAM Enterprise Report</span>
+      <span>Hệ thống Quản lý Tài sản SecuAM</span>
       <span>Người lập biểu ký tên: _______________________</span>
     </div>
     <script>window.onload = function() { window.print(); };</script>

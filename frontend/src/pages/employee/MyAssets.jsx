@@ -73,7 +73,7 @@ export default function EmployeeMyAssets() {
           <img
             src={r.image}
             alt={r.name}
-            className="w-12 h-9 object-cover rounded-lg border border-slate-200 shrink-0"
+            className="w-12 h-9 object-cover rounded-sm border border-slate-200 shrink-0"
           />
           <div>
             <button
@@ -133,7 +133,7 @@ export default function EmployeeMyAssets() {
           <button
             type="button"
             onClick={() => setQrAsset(r)}
-            className="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 cursor-pointer"
+            className="p-1.5 rounded-sm text-slate-500 hover:text-slate-900 hover:bg-slate-100 cursor-pointer"
             title="Xem mã QR"
           >
             <QrCode className="w-4 h-4" />
@@ -141,7 +141,7 @@ export default function EmployeeMyAssets() {
           <button
             type="button"
             onClick={() => navigate(`/employee/my-assets/${r.id}`)}
-            className="p-1.5 rounded-lg text-slate-500 hover:text-blue-700 hover:bg-blue-50 cursor-pointer"
+            className="p-1.5 rounded-sm text-slate-500 hover:text-blue-700 hover:bg-blue-50 cursor-pointer"
             title="Xem chi tiết & lịch sử bàn giao"
           >
             <Eye className="w-4 h-4" />
@@ -150,7 +150,7 @@ export default function EmployeeMyAssets() {
             <button
               type="button"
               onClick={() => handleConfirmReceive(r)}
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer"
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-sm bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer"
               title="Xác nhận đã nhận thiết bị"
             >
               <CheckCircle2 className="w-3.5 h-3.5" />
@@ -164,7 +164,7 @@ export default function EmployeeMyAssets() {
                 setReturnTarget(r);
                 setReturnReason('');
               }}
-              className="p-1.5 rounded-lg text-amber-600 hover:bg-amber-50 cursor-pointer"
+              className="p-1.5 rounded-sm text-amber-600 hover:bg-amber-50 cursor-pointer"
               title="Đề nghị trả tài sản"
             >
               <RotateCcw className="w-4 h-4" />
@@ -192,7 +192,7 @@ export default function EmployeeMyAssets() {
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg outline-none"
+            className="px-3 py-2 text-sm bg-white border border-slate-300 rounded-sm outline-none"
           >
             <option value="ALL">Tất cả tình trạng</option>
             {Object.entries(ASSET_STATUS_META).map(([k, v]) => (
@@ -236,14 +236,14 @@ export default function EmployeeMyAssets() {
             <button
               type="button"
               onClick={() => setReturnTarget(null)}
-              className="px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-lg cursor-pointer"
+              className="px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-sm cursor-pointer"
             >
               Hủy
             </button>
             <button
               type="submit"
               form="emp-return-form"
-              className="px-4 py-2 text-sm font-medium text-white bg-blue-700 hover:bg-blue-800 rounded-lg cursor-pointer"
+              className="px-4 py-2 text-sm font-medium text-white bg-blue-700 hover:bg-blue-800 rounded-sm cursor-pointer"
             >
               Gửi xác nhận trả
             </button>

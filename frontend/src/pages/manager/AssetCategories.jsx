@@ -32,7 +32,7 @@ export default function ManagerAssetCategories() {
       const list = await getCategoriesApi({ status: 'ALL', force: force === true });
       setApiCategories(list);
     } catch (err) {
-      toast.error(err?.message || 'Không thể tải danh mục thiết bị từ API.');
+      toast.error(err?.message || 'Không thể tải danh mục thiết bị.');
     } finally {
       setLoading(false);
     }
@@ -46,7 +46,7 @@ export default function ManagerAssetCategories() {
         if (active) setApiCategories(list);
       })
       .catch((err) => {
-        if (active) toast.error(err?.message || 'Không thể tải danh mục thiết bị từ API.');
+        if (active) toast.error(err?.message || 'Không thể tải danh mục thiết bị.');
       });
     return () => {
       active = false;
@@ -124,16 +124,16 @@ export default function ManagerAssetCategories() {
                 type="button"
                 onClick={() => loadApiCategories(true)}
                 disabled={loading}
-                className="inline-flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-sm font-medium cursor-pointer"
+                className="inline-flex items-center gap-2 px-3 py-2 rounded-sm border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-sm font-medium cursor-pointer"
               >
                 <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-                Tải lại
+                Làm mới
               </button>
             )}
             <button
               type="button"
               onClick={() => setModalOpen(true)}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-sm font-medium cursor-pointer"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-sm bg-blue-700 hover:bg-blue-800 text-white text-sm font-medium cursor-pointer"
             >
               <Plus className="w-4 h-4" />
               Thêm danh mục nhanh
@@ -149,12 +149,12 @@ export default function ManagerAssetCategories() {
           {categoryStats.map((cat) => (
             <div
               key={cat.id}
-              className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs flex flex-col justify-between hover:border-blue-300 transition-colors"
+              className="bg-white rounded-sm border border-slate-200 p-5 flex flex-col justify-between hover:border-blue-300 transition-colors"
             >
               <div>
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center shrink-0">
+                    <div className="w-10 h-10 rounded-sm bg-blue-50 text-blue-700 flex items-center justify-center shrink-0">
                       <FolderTree className="w-5 h-5" />
                     </div>
                     <div>
@@ -170,7 +170,7 @@ export default function ManagerAssetCategories() {
                 </div>
                 <p className="text-xs text-slate-600 mt-3 leading-relaxed">{cat.description || '—'}</p>
 
-                <div className="grid grid-cols-3 gap-2 mt-4 p-3 rounded-xl bg-slate-50 border border-slate-100 text-center">
+                <div className="grid grid-cols-3 gap-2 mt-4 p-3 rounded-sm bg-slate-50 border border-slate-100 text-center">
                   <div>
                     <div className="text-[11px] text-slate-500">Đang dùng</div>
                     <div className="text-sm font-bold text-blue-700">{cat.inUse}</div>
@@ -214,7 +214,7 @@ export default function ManagerAssetCategories() {
             <button
               type="button"
               onClick={() => setModalOpen(false)}
-              className="px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-lg cursor-pointer"
+              className="px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-sm cursor-pointer"
             >
               Hủy
             </button>
@@ -222,7 +222,7 @@ export default function ManagerAssetCategories() {
               type="submit"
               form="mgr-cat-form"
               disabled={submitting}
-              className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-blue-700 hover:bg-blue-800 disabled:opacity-60 rounded-lg cursor-pointer"
+              className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-blue-700 hover:bg-blue-800 disabled:opacity-60 rounded-sm cursor-pointer"
             >
               {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
               Lưu danh mục

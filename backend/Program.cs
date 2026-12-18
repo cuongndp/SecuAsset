@@ -10,6 +10,7 @@ using backend.Services.Departments;
 using backend.Services.Locations;
 using backend.Services.Maintenance;
 using backend.Services.RepairRequests;
+using backend.Services.Reports;
 using backend.Services.Returns;
 using backend.Services.Settings;
 using backend.Services.Stocktakes;
@@ -93,6 +94,7 @@ builder.Services.AddScoped<ILocationService, LocationService>();
 builder.Services.AddScoped<ISettingService, SettingService>();
 builder.Services.AddScoped<IAuditLogService, AuditLogService>();
 builder.Services.AddScoped<IAdminDashboardService, AdminDashboardService>();
+builder.Services.AddScoped<IManagerDashboardService, ManagerDashboardService>();
 builder.Services.AddScoped<IAssetService, AssetService>();
 builder.Services.AddScoped<IAssignmentService, AssignmentService>();
 builder.Services.AddScoped<IReturnService, ReturnService>();
@@ -100,6 +102,7 @@ builder.Services.AddScoped<ITransferService, TransferService>();
 builder.Services.AddScoped<IMaintenanceService, MaintenanceService>();
 builder.Services.AddScoped<IRepairRequestService, RepairRequestService>();
 builder.Services.AddScoped<IStocktakeService, StocktakeService>();
+builder.Services.AddScoped<IReportService, ReportService>();
 builder.Services.AddScoped<IAttachmentService, AttachmentService>();
 
 builder.Services.AddCors(o => o.AddPolicy("web", p => p

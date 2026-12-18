@@ -10,21 +10,20 @@ import {
 import { RoleLayout } from './RoleLayout';
 
 const ADMIN_MENU = [
-  { label: 'Tổng quan Admin', path: '/admin/dashboard', icon: LayoutDashboard },
-  { label: 'Quản lý tài khoản', path: '/admin/users', icon: Users },
-  { label: 'Quản lý phòng ban', path: '/admin/departments', icon: Building2 },
-  { label: 'Danh mục tài sản', path: '/admin/categories', icon: FolderKanban },
-  { label: 'Quản lý vị trí', path: '/admin/locations', icon: MapPin },
-  { label: 'Nhật ký hệ thống', path: '/admin/activity-logs', icon: Activity },
-  { label: 'Cấu hình hệ thống', path: '/admin/settings', icon: Settings },
+  { group: 'Tổng quan', label: 'Tổng quan', path: '/admin/dashboard', icon: LayoutDashboard },
+  { group: 'Tổ chức & Nhân sự', label: 'Tài khoản', path: '/admin/users', icon: Users },
+  { group: 'Tổ chức & Nhân sự', label: 'Phòng ban', path: '/admin/departments', icon: Building2 },
+  { group: 'Danh mục', label: 'Danh mục thiết bị', path: '/admin/categories', icon: FolderKanban },
+  { group: 'Danh mục', label: 'Vị trí lưu trữ', path: '/admin/locations', icon: MapPin },
+  { group: 'Hệ thống', label: 'Nhật ký hoạt động', path: '/admin/activity-logs', icon: Activity },
+  { group: 'Hệ thống', label: 'Cấu hình', path: '/admin/settings', icon: Settings },
 ];
 
 export default function AdminLayout() {
   return (
     <RoleLayout
       menuItems={ADMIN_MENU}
-      roleTitle="Cổng Quản trị (Admin)"
-      roleSubtitle="Quản trị tài khoản, phòng ban & danh mục hệ thống"
+      roleTitle="Quản trị hệ thống"
       homePath="/admin/dashboard"
       profilePath="/admin/profile"
       extraRouteTitles={{

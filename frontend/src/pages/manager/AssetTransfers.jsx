@@ -52,7 +52,7 @@ export default function ManagerAssetTransfers() {
       const list = await getTransfersApi(search);
       setApiTransfers(list);
     } catch (err) {
-      toast.error(err?.message || 'Không thể tải lịch sử điều chuyển từ API.');
+      toast.error(err?.message || 'Không thể tải lịch sử điều chuyển.');
     } finally {
       setLoadingList(false);
     }
@@ -226,7 +226,7 @@ export default function ManagerAssetTransfers() {
                   loadFormOptions();
                 }}
                 disabled={loadingList}
-                className="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-sm font-medium cursor-pointer disabled:opacity-50"
+                className="inline-flex items-center gap-2 px-3 py-2 rounded-sm bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-sm font-medium cursor-pointer disabled:opacity-50"
               >
                 <RefreshCw className={`w-4 h-4 ${loadingList ? 'animate-spin' : ''}`} />
                 Làm mới
@@ -236,7 +236,7 @@ export default function ManagerAssetTransfers() {
               type="button"
               onClick={openModal}
               disabled={transferableAssets.length === 0}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 disabled:opacity-50 text-white text-sm font-medium cursor-pointer"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-sm bg-blue-700 hover:bg-blue-800 disabled:opacity-50 text-white text-sm font-medium cursor-pointer"
             >
               <Plus className="w-4 h-4" />
               Tạo lệnh điều chuyển
@@ -264,7 +264,7 @@ export default function ManagerAssetTransfers() {
               type="button"
               onClick={() => setModalOpen(false)}
               disabled={submitting}
-              className="px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-lg cursor-pointer disabled:opacity-50"
+              className="px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-sm cursor-pointer disabled:opacity-50"
             >
               Hủy
             </button>
@@ -272,7 +272,7 @@ export default function ManagerAssetTransfers() {
               type="submit"
               form="transfer-form"
               disabled={submitting}
-              className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-blue-700 hover:bg-blue-800 rounded-lg cursor-pointer disabled:opacity-50"
+              className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-blue-700 hover:bg-blue-800 rounded-sm cursor-pointer disabled:opacity-50"
             >
               {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <ArrowLeftRight className="w-4 h-4" />}
               Xác nhận điều chuyển
@@ -296,7 +296,7 @@ export default function ManagerAssetTransfers() {
           </FormField>
 
           {selectedAsset && (
-            <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600">
+            <div className="p-3 rounded-sm bg-slate-50 border border-slate-200 text-xs text-slate-600">
               <strong>Vị trí hiện tại:</strong>{' '}
               {selectedAsset.locationName || locMap[String(selectedAsset.locationId)] || '—'} •{' '}
               <strong>Phòng ban:</strong>{' '}

@@ -51,7 +51,7 @@ export default function AdminCategories() {
       const list = await getCategoriesApi({ search, status: statusFilter, force: force === true });
       setApiCategories(list);
     } catch (err) {
-      toast.error(err?.message || 'Không thể tải danh sách danh mục từ API.');
+      toast.error(err?.message || 'Không thể tải danh sách danh mục.');
     } finally {
       setLoadingList(false);
     }
@@ -207,7 +207,7 @@ export default function AdminCategories() {
       sortable: true,
       render: (r) => (
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-700 flex items-center justify-center shrink-0">
+          <div className="w-8 h-8 rounded-sm bg-blue-50 text-blue-700 flex items-center justify-center shrink-0">
             <FolderKanban className="w-4 h-4" />
           </div>
           <div>
@@ -229,7 +229,7 @@ export default function AdminCategories() {
       sortable: true,
       sortValue: (r) => getCount(r),
       render: (r) => (
-        <span className="inline-flex items-center justify-center min-w-[36px] px-2.5 py-1 rounded-lg bg-slate-100 text-slate-900 text-xs font-bold">
+        <span className="inline-flex items-center justify-center min-w-[36px] px-2.5 py-1 rounded-sm bg-slate-100 text-slate-900 text-xs font-bold">
           {getCount(r)}
         </span>
       ),
@@ -258,7 +258,7 @@ export default function AdminCategories() {
           <button
             type="button"
             onClick={() => openEdit(r)}
-            className="p-1.5 rounded-lg text-slate-500 hover:text-blue-700 hover:bg-blue-50 cursor-pointer"
+            className="p-1.5 rounded-sm text-slate-500 hover:text-blue-700 hover:bg-blue-50 cursor-pointer"
             title="Chỉnh sửa"
           >
             <Pencil className="w-4 h-4" />
@@ -266,7 +266,7 @@ export default function AdminCategories() {
           <button
             type="button"
             onClick={() => setDeleteTarget(r)}
-            className="p-1.5 rounded-lg text-slate-500 hover:text-red-600 hover:bg-red-50 cursor-pointer"
+            className="p-1.5 rounded-sm text-slate-500 hover:text-red-600 hover:bg-red-50 cursor-pointer"
             title="Xóa danh mục"
           >
             <Trash2 className="w-4 h-4" />
@@ -280,11 +280,7 @@ export default function AdminCategories() {
     <div className="space-y-6">
       <PageHeader
         title="Quản lý Danh mục Tài sản"
-        description={
-          isApiSession
-            ? 'Đang kết nối trực tiếp Backend API (/api/categories) với SQL Server.'
-            : 'Thiết lập nhóm thiết bị an ninh chuẩn hóa và theo dõi số lượng tài sản thực tế theo từng danh mục.'
-        }
+        description="Thiết lập nhóm thiết bị an ninh chuẩn hóa và theo dõi số lượng tài sản thực tế theo từng danh mục."
         actions={
           <>
             {isApiSession && (
@@ -292,16 +288,16 @@ export default function AdminCategories() {
                 type="button"
                 onClick={() => loadApiCategories(true)}
                 disabled={loadingList}
-                className="inline-flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-sm font-medium cursor-pointer"
+                className="inline-flex items-center gap-2 px-3 py-2 rounded-sm border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-sm font-medium cursor-pointer"
               >
                 <RefreshCw className={`w-4 h-4 ${loadingList ? 'animate-spin' : ''}`} />
-                Tải lại
+                Làm mới
               </button>
             )}
             <button
               type="button"
               onClick={openCreate}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-sm font-medium cursor-pointer"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-sm bg-blue-700 hover:bg-blue-800 text-white text-sm font-medium cursor-pointer"
             >
               <Plus className="w-4 h-4" />
               Thêm danh mục
@@ -321,7 +317,7 @@ export default function AdminCategories() {
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg outline-none"
+            className="px-3 py-2 text-sm bg-white border border-slate-300 rounded-sm outline-none"
           >
             <option value="ALL">Tất cả trạng thái</option>
             <option value="ACTIVE">Đang dùng</option>
@@ -339,7 +335,7 @@ export default function AdminCategories() {
             <button
               type="button"
               onClick={() => setModalOpen(false)}
-              className="px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-lg cursor-pointer"
+              className="px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-sm cursor-pointer"
             >
               Hủy
             </button>
@@ -347,7 +343,7 @@ export default function AdminCategories() {
               type="submit"
               form="cat-form"
               disabled={submitting}
-              className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-blue-700 hover:bg-blue-800 disabled:opacity-60 rounded-lg cursor-pointer"
+              className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-blue-700 hover:bg-blue-800 disabled:opacity-60 rounded-sm cursor-pointer"
             >
               {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
               {editing ? 'Lưu thay đổi' : 'Thêm danh mục'}

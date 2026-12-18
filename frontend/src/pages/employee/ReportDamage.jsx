@@ -86,9 +86,9 @@ export default function EmployeeReportDamage() {
         description="Gửi thông tin sự cố thiết bị đang sử dụng để Bộ phận Quản lý Tài sản kiểm tra và điều phối sửa chữa kịp thời."
       />
 
-      <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-xs">
+      <div className="bg-white rounded-sm border border-slate-200 p-6">
         {error && (
-          <div className="mb-4 p-3 rounded-xl bg-red-50 border border-red-200 text-xs font-medium text-red-700">
+          <div className="mb-4 p-3 rounded-sm bg-red-50 border border-red-200 text-xs font-medium text-red-700">
             {error}
           </div>
         )}
@@ -152,9 +152,9 @@ export default function EmployeeReportDamage() {
           </FormField>
 
           <FormField label="Đính kèm hình ảnh hiện trường (tùy chọn)">
-            <div className="p-4 rounded-xl border border-dashed border-slate-300 bg-slate-50 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="p-4 rounded-sm border border-dashed border-slate-300 bg-slate-50 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center shrink-0">
+                <div className="w-10 h-10 rounded-sm bg-blue-50 text-blue-700 flex items-center justify-center shrink-0">
                   <Upload className="w-5 h-5" />
                 </div>
                 <div className="text-xs">
@@ -165,7 +165,7 @@ export default function EmployeeReportDamage() {
                 </div>
               </div>
               <div className="flex items-center gap-2">
-                <label className="px-3.5 py-2 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-xs font-semibold text-slate-700 cursor-pointer">
+                <label className="px-3.5 py-2 rounded-sm bg-white border border-slate-300 hover:bg-slate-100 text-xs font-semibold text-slate-700 cursor-pointer">
                   Tải ảnh lên
                   <input type="file" accept="image/*" onChange={handleFileChange} className="hidden" />
                 </label>
@@ -175,7 +175,7 @@ export default function EmployeeReportDamage() {
                     setImageName('anh-hien-truong-mau.jpg');
                     setPreviewUrl('');
                   }}
-                  className="px-3 py-2 rounded-lg bg-blue-50 text-blue-700 text-xs font-medium hover:bg-blue-100 cursor-pointer"
+                  className="px-3 py-2 rounded-sm bg-blue-50 text-blue-700 text-xs font-medium hover:bg-blue-100 cursor-pointer"
                 >
                   Dùng ảnh mẫu
                 </button>
@@ -185,7 +185,7 @@ export default function EmployeeReportDamage() {
               <img
                 src={previewUrl}
                 alt="Xem trước ảnh sự cố"
-                className="mt-3 h-36 rounded-xl border border-slate-200 object-cover"
+                className="mt-3 h-36 rounded-sm border border-slate-200 object-cover"
               />
             )}
           </FormField>
@@ -194,14 +194,14 @@ export default function EmployeeReportDamage() {
             <button
               type="button"
               onClick={() => navigate('/employee/my-assets')}
-              className="px-4 py-2.5 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-xl cursor-pointer"
+              className="px-4 py-2.5 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-sm cursor-pointer"
             >
               Hủy bỏ
             </button>
             <button
               type="submit"
               disabled={myAssets.length === 0}
-              className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold text-white bg-red-600 hover:bg-red-700 disabled:opacity-50 rounded-xl shadow-xs cursor-pointer"
+              className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold text-white bg-red-600 hover:bg-red-700 disabled:opacity-50 rounded-sm cursor-pointer"
             >
               <AlertTriangle className="w-4 h-4" />
               <Send className="w-4 h-4" />

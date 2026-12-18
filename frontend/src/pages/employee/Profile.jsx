@@ -160,16 +160,12 @@ export default function EmployeeProfile() {
     <div className="space-y-6 max-w-4xl">
       <PageHeader
         title="Thông tin Cá nhân"
-        description={
-          isApiSession
-            ? 'Thông tin hồ sơ và đổi mật khẩu đang kết nối trực tiếp với Backend API (/api/auth).'
-            : 'Xem thông tin tài khoản, cập nhật liên hệ cá nhân, đổi mật khẩu hoặc đăng xuất.'
-        }
+        description="Xem thông tin tài khoản, cập nhật liên hệ cá nhân hoặc đổi mật khẩu đăng nhập."
         actions={
           <button
             type="button"
             onClick={handleLogout}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-red-50 border border-red-200 hover:bg-red-100 text-red-700 text-sm font-semibold cursor-pointer"
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-sm bg-red-50 border border-red-200 hover:bg-red-100 text-red-700 text-sm font-semibold cursor-pointer"
           >
             <LogOut className="w-4 h-4" />
             Đăng xuất
@@ -181,7 +177,7 @@ export default function EmployeeProfile() {
         {/* Profile Info */}
         <form
           onSubmit={handleSaveProfile}
-          className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs space-y-4"
+          className="bg-white rounded-sm border border-slate-200 p-5 space-y-4"
         >
           <div className="flex items-center justify-between pb-3 border-b border-slate-100">
             <div className="flex items-center gap-2.5">
@@ -191,7 +187,7 @@ export default function EmployeeProfile() {
             <Badge tone={roleMeta.tone}>{currentUser?.roleName || roleMeta.label}</Badge>
           </div>
 
-          <div className="grid grid-cols-2 gap-3 p-3 rounded-xl bg-slate-50 border border-slate-100 text-xs">
+          <div className="grid grid-cols-2 gap-3 p-3 rounded-sm bg-slate-50 border border-slate-100 text-xs">
             <div>
               <span className="text-slate-500">Mã nhân viên:</span>
               <div className="font-mono font-bold text-slate-900 mt-0.5">{currentUser?.employeeCode || '—'}</div>
@@ -248,7 +244,7 @@ export default function EmployeeProfile() {
           <button
             type="submit"
             disabled={savingProfile}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-blue-700 hover:bg-blue-800 disabled:opacity-60 text-white text-sm font-semibold cursor-pointer"
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-sm bg-blue-700 hover:bg-blue-800 disabled:opacity-60 text-white text-sm font-semibold cursor-pointer"
           >
             {savingProfile ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
             Lưu thông tin cá nhân
@@ -258,7 +254,7 @@ export default function EmployeeProfile() {
         {/* Change Password */}
         <form
           onSubmit={handleChangePassword}
-          className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs space-y-4 h-fit"
+          className="bg-white rounded-sm border border-slate-200 p-5 space-y-4 h-fit"
         >
           <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100">
             <KeyRound className="w-5 h-5 text-blue-700" />
@@ -298,7 +294,7 @@ export default function EmployeeProfile() {
           <button
             type="submit"
             disabled={savingPassword}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#0b1f3a] hover:bg-slate-800 disabled:opacity-60 text-white text-sm font-semibold cursor-pointer"
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-sm bg-[#0b1f3a] hover:bg-slate-800 disabled:opacity-60 text-white text-sm font-semibold cursor-pointer"
           >
             {savingPassword ? <Loader2 className="w-4 h-4 animate-spin" /> : <KeyRound className="w-4 h-4" />}
             Cập nhật mật khẩu

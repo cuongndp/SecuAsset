@@ -65,7 +65,7 @@ export default function ManagerMaintenance() {
       const list = await getMaintenanceApi({ search, status: statusFilter });
       setApiSchedules(list);
     } catch (err) {
-      toast.error(err?.message || 'Không thể tải danh sách bảo trì từ API.');
+      toast.error(err?.message || 'Không thể tải danh sách bảo trì.');
     } finally {
       setLoadingList(false);
     }
@@ -295,7 +295,7 @@ export default function ManagerMaintenance() {
             <button
               type="button"
               onClick={() => handleQuickComplete(r)}
-              className="p-1.5 rounded-lg text-emerald-600 hover:bg-emerald-50 cursor-pointer"
+              className="p-1.5 rounded-sm text-emerald-600 hover:bg-emerald-50 cursor-pointer"
               title="Đánh dấu hoàn thành"
             >
               <CheckCircle2 className="w-4 h-4" />
@@ -304,7 +304,7 @@ export default function ManagerMaintenance() {
           <button
             type="button"
             onClick={() => openEdit(r)}
-            className="p-1.5 rounded-lg text-slate-500 hover:text-blue-700 hover:bg-blue-50 cursor-pointer"
+            className="p-1.5 rounded-sm text-slate-500 hover:text-blue-700 hover:bg-blue-50 cursor-pointer"
             title="Cập nhật nội dung & chi phí"
           >
             <Pencil className="w-4 h-4" />
@@ -329,7 +329,7 @@ export default function ManagerMaintenance() {
                   loadApiSchedules();
                 }}
                 disabled={loadingList}
-                className="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-sm font-medium cursor-pointer disabled:opacity-50"
+                className="inline-flex items-center gap-2 px-3 py-2 rounded-sm bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-sm font-medium cursor-pointer disabled:opacity-50"
               >
                 <RefreshCw className={`w-4 h-4 ${loadingList ? 'animate-spin' : ''}`} />
                 Làm mới
@@ -338,7 +338,7 @@ export default function ManagerMaintenance() {
             <button
               type="button"
               onClick={openCreate}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-sm font-medium cursor-pointer"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-sm bg-blue-700 hover:bg-blue-800 text-white text-sm font-medium cursor-pointer"
             >
               <Plus className="w-4 h-4" />
               Tạo lịch bảo trì
@@ -358,7 +358,7 @@ export default function ManagerMaintenance() {
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg outline-none"
+            className="px-3 py-2 text-sm bg-white border border-slate-300 rounded-sm outline-none"
           >
             <option value="ALL">Tất cả trạng thái</option>
             {Object.entries(MAINTENANCE_STATUS_META).map(([k, v]) => (
@@ -380,7 +380,7 @@ export default function ManagerMaintenance() {
               type="button"
               onClick={() => setModalOpen(false)}
               disabled={submitting}
-              className="px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-lg cursor-pointer disabled:opacity-50"
+              className="px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-sm cursor-pointer disabled:opacity-50"
             >
               Hủy
             </button>
@@ -388,7 +388,7 @@ export default function ManagerMaintenance() {
               type="submit"
               form="mnt-form"
               disabled={submitting}
-              className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-blue-700 hover:bg-blue-800 rounded-lg cursor-pointer disabled:opacity-50"
+              className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-blue-700 hover:bg-blue-800 rounded-sm cursor-pointer disabled:opacity-50"
             >
               {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Wrench className="w-4 h-4" />}
               {editing ? 'Lưu cập nhật' : 'Tạo lịch bảo trì'}

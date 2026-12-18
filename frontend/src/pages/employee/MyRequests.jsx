@@ -61,21 +61,13 @@ export default function EmployeeMyRequests() {
 
   return (
     <div className="space-y-8">
-      <PageHeader
-        title="Xác nhận Bàn giao & Yêu cầu của tôi"
-        description="Xác nhận đã nhận thiết bị được cấp phát, gửi yêu cầu trả tài sản khi không còn sử dụng và theo dõi toàn bộ phiếu đã gửi."
-      />
+      <PageHeader title="Xác nhận bàn giao & yêu cầu" />
 
       {/* Section 1: Handover Confirmations */}
-      <section className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
-        <div className="px-5 py-4 border-b border-slate-200 bg-slate-50/70 flex items-center gap-2">
-          <ClipboardCheck className="w-5 h-5 text-blue-700" />
-          <div>
-            <h3 className="text-base font-bold text-slate-900">Xác nhận bàn giao / Trả tài sản</h3>
-            <p className="text-xs text-slate-500">
-              Kiểm tra kỹ mã tài sản, tình trạng thiết bị trước khi bấm xác nhận nhận hoặc đề nghị trả lại kho.
-            </p>
-          </div>
+      <section className="bg-white rounded-sm border border-slate-200 overflow-hidden">
+        <div className="px-4 py-3 border-b border-slate-200 bg-slate-50 flex items-center gap-2">
+          <ClipboardCheck className="w-4 h-4 text-blue-700" />
+          <h3 className="text-sm font-semibold text-slate-900">Xác nhận bàn giao / Trả tài sản</h3>
         </div>
 
         {myAssets.length === 0 ? (
@@ -96,7 +88,7 @@ export default function EmployeeMyRequests() {
                     <img
                       src={asset.image}
                       alt={asset.name}
-                      className="w-16 h-12 object-cover rounded-lg border border-slate-200 shrink-0"
+                      className="w-16 h-12 object-cover rounded-sm border border-slate-200 shrink-0"
                     />
                     <div>
                       <div className="flex flex-wrap items-center gap-2">
@@ -118,7 +110,7 @@ export default function EmployeeMyRequests() {
                       <button
                         type="button"
                         onClick={() => handleConfirmReceive(asset)}
-                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer"
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-sm bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer"
                       >
                         <CheckCircle2 className="w-4 h-4" />
                         Xác nhận đã nhận tài sản
@@ -131,14 +123,14 @@ export default function EmployeeMyRequests() {
                           setReturnTarget(asset);
                           setReturnReason('');
                         }}
-                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-slate-300 hover:bg-amber-50 hover:border-amber-300 text-slate-700 hover:text-amber-800 text-xs font-semibold cursor-pointer"
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-sm bg-white border border-slate-300 hover:bg-amber-50 hover:border-amber-300 text-slate-700 hover:text-amber-800 text-xs font-semibold cursor-pointer"
                       >
                         <RotateCcw className="w-3.5 h-3.5" />
                         Xác nhận trả tài sản
                       </button>
                     )}
                     {asset.handoverStatus === 'PENDING_RETURN' && (
-                      <span className="text-xs font-medium text-purple-700 bg-purple-50 px-3 py-1.5 rounded-lg border border-purple-200">
+                      <span className="text-xs font-medium text-purple-700 bg-purple-50 px-3 py-1.5 rounded-sm border border-purple-200">
                         Đang chờ Quản lý thu hồi
                       </span>
                     )}
@@ -151,7 +143,7 @@ export default function EmployeeMyRequests() {
       </section>
 
       {/* Section 2: All submitted requests */}
-      <section className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
+      <section className="bg-white rounded-sm border border-slate-200 overflow-hidden">
         <div className="px-5 py-4 border-b border-slate-200 bg-slate-50/70">
           <h3 className="text-base font-bold text-slate-900">
             Lịch sử yêu cầu báo hỏng & bảo trì ({myRequests.length})
@@ -184,7 +176,7 @@ export default function EmployeeMyRequests() {
                     <strong>Nội dung:</strong> {req.issueType} — {req.description}
                   </div>
                   {(req.managerNote || req.resolution) && (
-                    <div className="p-3 rounded-lg bg-blue-50/70 border border-blue-100 text-xs text-slate-700">
+                    <div className="p-3 rounded-sm bg-blue-50/70 border border-blue-100 text-xs text-slate-700">
                       <strong className="text-blue-900">Phản hồi từ Quản lý:</strong>{' '}
                       {req.resolution || req.managerNote}
                     </div>
@@ -208,14 +200,14 @@ export default function EmployeeMyRequests() {
             <button
               type="button"
               onClick={() => setReturnTarget(null)}
-              className="px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-lg cursor-pointer"
+              className="px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-sm cursor-pointer"
             >
               Hủy
             </button>
             <button
               type="submit"
               form="return-handover-form"
-              className="px-4 py-2 text-sm font-medium text-white bg-blue-700 hover:bg-blue-800 rounded-lg cursor-pointer"
+              className="px-4 py-2 text-sm font-medium text-white bg-blue-700 hover:bg-blue-800 rounded-sm cursor-pointer"
             >
               Gửi yêu cầu trả thiết bị
             </button>

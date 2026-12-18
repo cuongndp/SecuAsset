@@ -60,7 +60,7 @@ export default function ManagerInventory() {
         stkList.some((s) => String(s.id) === String(prev)) ? prev : stkList[0]?.id || ''
       );
     } catch (err) {
-      toast.error(err?.message || 'Không thể tải dữ liệu kiểm kê từ API.');
+      toast.error(err?.message || 'Không thể tải dữ liệu kiểm kê.');
     } finally {
       setLoading(false);
     }
@@ -233,7 +233,7 @@ export default function ManagerInventory() {
                 type="button"
                 onClick={loadApiData}
                 disabled={loading}
-                className="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-sm font-medium cursor-pointer disabled:opacity-50"
+                className="inline-flex items-center gap-2 px-3 py-2 rounded-sm bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-sm font-medium cursor-pointer disabled:opacity-50"
               >
                 <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
                 Làm mới
@@ -243,7 +243,7 @@ export default function ManagerInventory() {
               <select
                 value={activeStocktake?.id || ''}
                 onChange={(e) => setSelectedId(e.target.value)}
-                className="px-3 py-2 text-sm bg-white border border-slate-300 rounded-xl outline-none"
+                className="px-3 py-2 text-sm bg-white border border-slate-300 rounded-sm outline-none"
               >
                 {stocktakesList.map((s) => (
                   <option key={s.id} value={s.id}>
@@ -255,7 +255,7 @@ export default function ManagerInventory() {
             <button
               type="button"
               onClick={() => setModalOpen(true)}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-sm font-medium cursor-pointer"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-sm bg-blue-700 hover:bg-blue-800 text-white text-sm font-medium cursor-pointer"
             >
               <Plus className="w-4 h-4" />
               Tạo đợt kiểm kê
@@ -265,7 +265,7 @@ export default function ManagerInventory() {
       />
 
       {!activeStocktake ? (
-        <div className="bg-white rounded-xl border border-slate-200 p-8">
+        <div className="bg-white rounded-sm border border-slate-200 p-8">
           <EmptyState
             title="Chưa có đợt kiểm kê nào"
             description="Nhấn 'Tạo đợt kiểm kê' để tự động lấy toàn bộ thiết bị chưa thanh lý vào bảng đối chiếu."
@@ -280,8 +280,8 @@ export default function ManagerInventory() {
             <StatCard title="Thiếu / Chưa tìm thấy" value={summary.missing} tone="red" />
           </div>
 
-          <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
-            <div className="px-5 py-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-slate-50/70">
+          <div className="bg-white rounded-sm border border-slate-200 overflow-hidden">
+            <div className="px-3.5 py-2.5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-slate-50/70">
               <div>
                 <div className="flex items-center gap-2">
                   <span className="font-mono text-xs font-bold text-blue-700">{activeStocktake.code}</span>
@@ -289,7 +289,7 @@ export default function ManagerInventory() {
                     {activeStocktake.status === 'COMPLETED' ? 'Đã chốt kiểm kê' : 'Đang kiểm kê'}
                   </Badge>
                 </div>
-                <h3 className="text-sm font-bold text-slate-900 mt-1">{activeStocktake.title}</h3>
+                <h3 className="text-sm font-semibold text-slate-900 mt-1">{activeStocktake.title}</h3>
                 <p className="text-xs text-slate-500">
                   Ngày lập: {formatDateVN(activeStocktake.createdDate)} • Người phụ trách: {activeStocktake.auditor}
                 </p>
@@ -299,9 +299,9 @@ export default function ManagerInventory() {
                   type="button"
                   onClick={handleCompleteStocktake}
                   disabled={completing}
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-[3px] bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium cursor-pointer disabled:opacity-50"
                 >
-                  {completing ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
+                  {completing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CheckCircle2 className="w-3.5 h-3.5" />}
                   Lưu & Chốt kỳ kiểm kê
                 </button>
               )}
@@ -310,16 +310,16 @@ export default function ManagerInventory() {
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600 uppercase">
-                    <th className="px-4 py-3">Tài sản</th>
-                    <th className="px-4 py-3">Hệ thống (Vị trí / TT)</th>
-                    <th className="px-4 py-3">Vị trí thực tế</th>
-                    <th className="px-4 py-3">Tình trạng thực tế</th>
-                    <th className="px-4 py-3">Kết quả đối chiếu</th>
-                    <th className="px-4 py-3">Ghi chú kiểm kê</th>
+                  <tr className="bg-slate-50/90 border-b border-slate-200 text-xs font-semibold text-slate-700">
+                    <th className="px-3 py-2 border-r border-slate-200/70">Tài sản</th>
+                    <th className="px-3 py-2 border-r border-slate-200/70">Hệ thống (Vị trí / TT)</th>
+                    <th className="px-3 py-2 border-r border-slate-200/70">Vị trí thực tế</th>
+                    <th className="px-3 py-2 border-r border-slate-200/70">Tình trạng thực tế</th>
+                    <th className="px-3 py-2 border-r border-slate-200/70">Kết quả đối chiếu</th>
+                    <th className="px-3 py-2">Ghi chú kiểm kê</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 text-xs">
+                <tbody className="divide-y divide-slate-200/75 text-xs">
                   {activeStocktake.items.length === 0 ? (
                     <tr>
                       <td colSpan={6} className="px-4 py-8 text-center text-sm text-slate-500">
@@ -354,7 +354,7 @@ export default function ManagerInventory() {
                               onChange={(e) =>
                                 handleFieldUpdate(item, e.target.value, item.actualStatus, item.note, true)
                               }
-                              className="px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs outline-none"
+                              className="px-2.5 py-1.5 bg-white border border-slate-300 rounded-sm text-xs outline-none"
                             >
                               <option value="">-- Không thấy tại chỗ --</option>
                               {locationsList.map((l) => (
@@ -371,7 +371,7 @@ export default function ManagerInventory() {
                               onChange={(e) =>
                                 handleFieldUpdate(item, item.actualLocationId, e.target.value, item.note, true)
                               }
-                              className="px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs outline-none"
+                              className="px-2.5 py-1.5 bg-white border border-slate-300 rounded-sm text-xs outline-none"
                             >
                               {Object.entries(ASSET_STATUS_META).map(([k, v]) => (
                                 <option key={k} value={k}>
@@ -412,7 +412,7 @@ export default function ManagerInventory() {
                                 }
                               }}
                               placeholder="Nhập ghi chú..."
-                              className="w-48 px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs outline-none"
+                              className="w-48 px-2.5 py-1.5 bg-white border border-slate-300 rounded-sm text-xs outline-none"
                             />
                           </td>
                         </tr>
@@ -437,7 +437,7 @@ export default function ManagerInventory() {
               type="button"
               disabled={submitting}
               onClick={() => setModalOpen(false)}
-              className="px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-lg cursor-pointer disabled:opacity-50"
+              className="px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-sm cursor-pointer disabled:opacity-50"
             >
               Hủy
             </button>
@@ -445,7 +445,7 @@ export default function ManagerInventory() {
               type="submit"
               form="stk-form"
               disabled={submitting}
-              className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-blue-700 rounded-lg cursor-pointer disabled:opacity-50"
+              className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-blue-700 rounded-sm cursor-pointer disabled:opacity-50"
             >
               {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
               Tạo kỳ kiểm kê
