@@ -51,7 +51,7 @@ export default function AdminActivityLogs() {
       });
       setApiLogs(list);
     } catch (err) {
-      toast.error(err?.message || 'Không thể tải nhật ký hoạt động từ API.');
+      toast.error(err?.message || 'Không thể tải nhật ký hoạt động.');
     } finally {
       setLoadingList(false);
     }
@@ -154,7 +154,7 @@ export default function AdminActivityLogs() {
               type="button"
               onClick={loadApiLogs}
               disabled={loadingList}
-              className="inline-flex items-center gap-2 px-3 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-xl hover:bg-slate-50 cursor-pointer disabled:opacity-50"
+              className="inline-flex items-center gap-2 px-3 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-sm hover:bg-slate-50 cursor-pointer disabled:opacity-50"
             >
               <RefreshCw className={`w-4 h-4 ${loadingList ? 'animate-spin' : ''}`} />
               Làm mới
@@ -176,7 +176,7 @@ export default function AdminActivityLogs() {
             <select
               value={userFilter}
               onChange={(e) => setUserFilter(e.target.value)}
-              className="px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg outline-none"
+              className="px-3 py-2 text-sm bg-white border border-slate-300 rounded-sm outline-none"
             >
               <option value="ALL">Tất cả người dùng</option>
               {userOptions.map((u) => {
@@ -192,14 +192,14 @@ export default function AdminActivityLogs() {
               type="date"
               value={startDate}
               onChange={(e) => setStartDate(e.target.value)}
-              className="px-2.5 py-2 text-sm bg-white border border-slate-300 rounded-lg outline-none"
+              className="px-2.5 py-2 text-sm bg-white border border-slate-300 rounded-sm outline-none"
               title="Từ ngày"
             />
             <input
               type="date"
               value={endDate}
               onChange={(e) => setEndDate(e.target.value)}
-              className="px-2.5 py-2 text-sm bg-white border border-slate-300 rounded-lg outline-none"
+              className="px-2.5 py-2 text-sm bg-white border border-slate-300 rounded-sm outline-none"
               title="Đến ngày"
             />
             {(userFilter !== 'ALL' || startDate || endDate || search) && (
@@ -211,7 +211,7 @@ export default function AdminActivityLogs() {
                   setStartDate('');
                   setEndDate('');
                 }}
-                className="px-3 py-2 text-xs font-medium text-slate-600 bg-white border border-slate-300 rounded-lg hover:bg-slate-100 cursor-pointer"
+                className="px-3 py-2 text-xs font-medium text-slate-600 bg-white border border-slate-300 rounded-sm hover:bg-slate-100 cursor-pointer"
               >
                 Xóa bộ lọc
               </button>

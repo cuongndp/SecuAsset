@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   ClipboardList,
@@ -10,32 +10,50 @@ import {
 import { RoleLayout } from './RoleLayout';
 import { useAuth } from '../hooks/useAuth';
 import { useData } from '../hooks/useData';
+import { getEmployeeDashboardApi } from '../services/employeeService';
 
 export default function EmployeeLayout() {
-  const { currentUser } = useAuth();
+  const { currentUser, isApiSession } = useAuth();
   const { assets } = useData();
+  const [apiPendingConfirmCount, setApiPendingConfirmCount] = useState(0);
+
+  useEffect(() => {
+    if (!isApiSession) return undefined;
+    let active = true;
+    getEmployeeDashboardApi()
+      .then((d) => {
+        if (active) setApiPendingConfirmCount(d.pendingConfirmCount ?? 0);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [isApiSession]);
 
   const pendingConfirmCount = useMemo(
     () =>
-      assets.filter(
-        (a) => a.assignedUserId === currentUser?.id && a.handoverStatus === 'PENDING_CONFIRM'
-      ).length,
-    [assets, currentUser]
+      isApiSession
+        ? apiPendingConfirmCount
+        : assets.filter(
+            (a) => a.assignedUserId === currentUser?.id && a.handoverStatus === 'PENDING_CONFIRM'
+          ).length,
+    [isApiSession, apiPendingConfirmCount, assets, currentUser]
   );
 
   const menuItems = useMemo(
     () => [
-      { label: 'Tổng quan cá nhân', path: '/employee/dashboard', icon: LayoutDashboard },
+      { group: 'Tài sản', label: 'Tổng quan', path: '/employee/dashboard', icon: LayoutDashboard },
       {
+        group: 'Tài sản',
         label: 'Tài sản của tôi',
         path: '/employee/my-assets',
         icon: Package,
         badge: pendingConfirmCount,
       },
-      { label: 'Báo hỏng thiết bị', path: '/employee/report-damage', icon: AlertTriangle },
-      { label: 'Yêu cầu bảo trì & sửa chữa', path: '/employee/maintenance-requests', icon: Wrench },
-      { label: 'Yêu cầu & Bàn giao', path: '/employee/my-requests', icon: ClipboardList },
-      { label: 'Thông tin cá nhân', path: '/employee/profile', icon: UserCircle },
+      { group: 'Yêu cầu', label: 'Báo hỏng thiết bị', path: '/employee/report-damage', icon: AlertTriangle },
+      { group: 'Yêu cầu', label: 'Bảo trì & sửa chữa', path: '/employee/maintenance-requests', icon: Wrench },
+      { group: 'Yêu cầu', label: 'Yêu cầu & bàn giao', path: '/employee/my-requests', icon: ClipboardList },
+      { group: 'Cá nhân', label: 'Thông tin cá nhân', path: '/employee/profile', icon: UserCircle },
     ],
     [pendingConfirmCount]
   );
@@ -43,8 +61,7 @@ export default function EmployeeLayout() {
   return (
     <RoleLayout
       menuItems={menuItems}
-      roleTitle="Cổng Nhân viên (Employee)"
-      roleSubtitle="Theo dõi tài sản được cấp & gửi yêu cầu hỗ trợ"
+      roleTitle="Tài sản cá nhân"
       homePath="/employee/dashboard"
       profilePath="/employee/profile"
       extraRouteTitles={{

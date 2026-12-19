@@ -98,7 +98,7 @@ export const INITIAL_ACTIVITY_LOGS = [
 ];
 
 export const INITIAL_SETTINGS = {
-  systemName: 'SecuAM Enterprise',
+  systemName: 'SecuAM',
   systemSubtitle: 'Hệ thống Quản lý Tài sản & Thiết bị An ninh',
   companyName: 'Công ty Cổ phần Công nghệ & An ninh SecuTech',
   supportEmail: 'support@secuam.com',

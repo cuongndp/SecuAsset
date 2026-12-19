@@ -1,10 +1,10 @@
 import { authorizedFetch } from './authService';
 import { mapAuditLog, parseApiJson } from './auditLogService';
-
-const API_BASE = '/api/admin/dashboard';
+import { cachedFetch } from './clientCache';
+import { mapRepairRequest } from './repairRequestService';
 
 export async function getAdminDashboardApi() {
-  const response = await authorizedFetch(API_BASE);
+  const response = await authorizedFetch('/api/admin/dashboard');
   const data = await parseApiJson(response, 'Không thể tải dữ liệu tổng quan hệ thống.');
   const payload = data.data || {};
 
@@ -26,4 +26,32 @@ export async function getAdminDashboardApi() {
     })),
     recentLogs: (payload.recentLogs || []).map(mapAuditLog),
   };
+}
+
+export async function getManagerDashboardApi({ force = false } = {}) {
+  return cachedFetch(
+    'dashboard:manager',
+    async () => {
+      const response = await authorizedFetch('/api/manager/dashboard');
+      const data = await parseApiJson(response, 'Không thể tải dữ liệu tổng quan tài sản.');
+      const payload = data.data || {};
+
+      return {
+        totalAssets: payload.totalAssets ?? 0,
+        inUseCount: payload.inUseCount ?? 0,
+        inStockCount: payload.inStockCount ?? 0,
+        maintenanceCount: payload.maintenanceCount ?? 0,
+        brokenCount: payload.brokenCount ?? 0,
+        disposedCount: payload.disposedCount ?? 0,
+        pendingRepairCount: payload.pendingRepairCount ?? 0,
+        byCategory: (payload.byCategory || []).map((c) => ({
+          categoryId: c.categoryId,
+          name: c.categoryName || '',
+          count: c.count ?? 0,
+        })),
+        recentRepairRequests: (payload.recentRepairRequests || []).map(mapRepairRequest),
+      };
+    },
+    { ttlMs: 15_000, force }
+  );
 }

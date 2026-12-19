@@ -8,11 +8,9 @@ export function EmptyState({
 }) {
   const Icon = icon || Inbox;
   return (
-    <div className="flex flex-col items-center justify-center text-center py-12 px-6">
-      <div className="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mb-3">
-        <Icon className="w-6 h-6" />
-      </div>
-      <h4 className="text-sm font-semibold text-slate-800">{title}</h4>
+    <div className="flex flex-col items-center justify-center text-center py-10 px-6">
+      <Icon className="w-8 h-8 text-slate-300 mb-2.5" />
+      <h4 className="text-sm font-medium text-slate-700">{title}</h4>
       <p className="text-xs text-slate-500 mt-1 max-w-sm">{description}</p>
       {action && <div className="mt-4">{action}</div>}
     </div>

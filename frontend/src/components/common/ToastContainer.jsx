@@ -37,10 +37,10 @@ export function ToastContainer() {
         return (
           <div
             key={item.id}
-            className={`pointer-events-auto flex items-start gap-3 p-3.5 rounded-xl border shadow-lg ${cfg.wrap}`}
+            className={`pointer-events-auto flex items-start gap-3 p-3 rounded-sm border shadow-md ${cfg.wrap}`}
             role="status"
           >
-            <div className={`p-1.5 rounded-lg shrink-0 ${cfg.iconBg}`}>
+            <div className={`p-1.5 rounded-[3px] shrink-0 ${cfg.iconBg}`}>
               <Icon className="w-4 h-4" />
             </div>
             <div className="flex-1 min-w-0">

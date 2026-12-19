@@ -26,7 +26,7 @@ export function QRCodeDisplay({ value, size = 128, label }) {
   }, [value, size]);
 
   return (
-    <div className="inline-flex flex-col items-center p-3 bg-white border border-slate-200 rounded-xl shadow-xs">
+    <div className="inline-flex flex-col items-center p-3 bg-white border border-slate-200 rounded-sm">
       {dataUrl ? (
         <img
           src={dataUrl}

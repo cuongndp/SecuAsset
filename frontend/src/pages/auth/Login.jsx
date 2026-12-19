@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
-import { Eye, EyeOff, KeyRound, Loader2, Lock, Server, ShieldCheck, User } from 'lucide-react';
+import { Eye, EyeOff, KeyRound, Loader2, Lock, User } from 'lucide-react';
 import { SecuAMLogo } from '../../assets/icons/brandIcons';
 import { useAuth } from '../../hooks/useAuth';
 import { useToast } from '../../hooks/useToast';
@@ -90,7 +90,7 @@ export default function Login() {
         return;
       }
       if (password.length < 8) {
-        setErrorMsg('Mật khẩu Backend yêu cầu tối thiểu 8 ký tự.');
+        setErrorMsg('Mật khẩu phải có ít nhất 8 ký tự.');
         return;
       }
 
@@ -105,7 +105,7 @@ export default function Login() {
       }
 
       const targetPath = ROLE_META[result.user.role]?.homePath || '/';
-      toast.success(`Chào mừng ${result.user.fullName}! Phiên JWT đã được kích hoạt.`, 'Đăng nhập API thành công');
+      toast.success(`Xin chào ${result.user.fullName}!`);
       navigate(targetPath, { replace: true });
       return;
     }
@@ -118,7 +118,7 @@ export default function Login() {
     }
 
     const targetPath = ROLE_META[mockResult.user.role]?.homePath || '/';
-    toast.success(`Chào mừng ${mockResult.user.fullName} (Chế độ Demo Offline)!`);
+    toast.success(`Xin chào ${mockResult.user.fullName}!`);
     navigate(targetPath, { replace: true });
   };
 
@@ -132,81 +132,51 @@ export default function Login() {
   return (
     <div className="min-h-screen bg-slate-100 flex flex-col lg:flex-row">
       {/* Left Brand Panel */}
-      <div className="lg:w-5/12 bg-[#0b1f3a] text-white p-8 sm:p-12 flex flex-col justify-between relative overflow-hidden">
-        <div className="absolute -right-24 -top-24 w-72 h-72 rounded-full bg-blue-600/20 blur-3xl pointer-events-none" />
-        <div className="absolute -left-20 -bottom-20 w-72 h-72 rounded-full bg-sky-500/10 blur-3xl pointer-events-none" />
-
-        <div className="relative z-10">
+      <div className="lg:w-[42%] bg-[#0b1f3a] text-white p-8 sm:p-11 flex flex-col justify-between">
+        <div>
           <div className="flex items-center gap-3">
-            <SecuAMLogo className="w-11 h-11" />
+            <SecuAMLogo className="w-10 h-10" />
             <div>
-              <h1 className="text-2xl font-bold tracking-tight">SecuAM</h1>
-              <p className="text-xs text-blue-300 font-medium">Security Asset Management</p>
+              <h1 className="text-xl font-bold tracking-tight">SecuAM</h1>
+              <p className="text-xs text-blue-300">Quản lý Tài sản & Thiết bị An ninh</p>
             </div>
           </div>
 
           <div className="mt-10 sm:mt-14 max-w-md">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-500/15 border border-blue-400/30 text-xs font-medium text-blue-200 mb-4">
-              <ShieldCheck className="w-3.5 h-3.5" />
-              Nền tảng quản trị thiết bị an ninh tập trung
-            </div>
-            <h2 className="text-2xl sm:text-3xl font-bold leading-snug">
-              Kiểm soát toàn diện vòng đời tài sản & thiết bị an ninh doanh nghiệp
+            <h2 className="text-2xl font-bold leading-snug">
+              Hệ thống Quản lý Tài sản Nội bộ
             </h2>
-            <p className="text-sm text-slate-300 mt-4 leading-relaxed">
-              Tích hợp xác thực JWT + Refresh Token HttpOnly Cookie với Backend ASP.NET Core, tự động gia hạn phiên làm việc an toàn.
+            <p className="text-sm text-slate-300 mt-3 leading-relaxed">
+              Quản lý tập trung danh mục thiết bị an ninh, theo dõi tình trạng sử dụng và lịch sử bảo trì tại từng phòng ban.
             </p>
+            <ul className="mt-6 space-y-2.5 text-sm text-slate-300 border-l-2 border-blue-500/60 pl-4">
+              <li>Quản lý hồ sơ thiết bị, vị trí lưu trữ và mã QR</li>
+              <li>Theo dõi cấp phát, thu hồi và điều chuyển giữa bộ phận</li>
+              <li>Lập lịch bảo trì, tiếp nhận báo hỏng và kiểm kê định kỳ</li>
+            </ul>
           </div>
         </div>
 
-        <div className="relative z-10 mt-10 pt-6 border-t border-slate-800 text-xs text-slate-400 flex flex-wrap gap-x-4 gap-y-2">
-          <span>JWT + Refresh Token Cookie</span>
-          <span>•</span>
-          <span>3 Cổng vai trò độc lập</span>
-          <span>•</span>
-          <span>Proxy /api/auth</span>
+        <div className="mt-10 pt-5 border-t border-slate-800 text-xs text-slate-400">
+          SecuAM — Phần mềm Quản lý Tài sản & Thiết bị An ninh
         </div>
       </div>
 
       {/* Right Login Card */}
       <div className="flex-1 flex items-center justify-center p-6 sm:p-10">
-        <div className="w-full max-w-md space-y-5">
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sm:p-8">
-            {/* Mode Tabs */}
-            <div className="grid grid-cols-2 gap-1.5 p-1 bg-slate-100 rounded-xl mb-6">
-              <button
-                type="button"
-                onClick={() => handleModeSwitch('api')}
-                className={`flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                  mode === 'api' ? 'bg-white text-blue-700 shadow-xs' : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                <Server className="w-3.5 h-3.5" />
-                Backend API
-              </button>
-              <button
-                type="button"
-                onClick={() => handleModeSwitch('mock')}
-                className={`flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                  mode === 'mock' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                <KeyRound className="w-3.5 h-3.5" />
-                Demo Offline
-              </button>
-            </div>
-
+        <div className="w-full max-w-md space-y-4">
+          <div className="bg-white rounded-sm border border-slate-200 shadow-sm p-6 sm:p-7">
             <div className="mb-5">
-              <h3 className="text-xl font-bold text-slate-900">Đăng nhập hệ thống</h3>
+              <h3 className="text-lg font-bold text-slate-900">Đăng nhập hệ thống</h3>
               <p className="text-xs text-slate-500 mt-1">
                 {mode === 'api'
-                  ? 'Kết nối trực tiếp /api/auth/login (cấp Access Token & HttpOnly Refresh Cookie).'
-                  : 'Sử dụng tài khoản dữ liệu mẫu lưu trên trình duyệt để trải nghiệm nhanh.'}
+                  ? 'Nhập tên đăng nhập và mật khẩu được cấp để tiếp tục.'
+                  : 'Đang dùng chế độ dữ liệu mẫu ngoại tuyến. Chọn tài khoản bên dưới để vào nhanh.'}
               </p>
             </div>
 
             {errorMsg && (
-              <div className="mb-4 p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 font-medium">
+              <div className="mb-4 p-3 rounded-[3px] bg-red-50 border border-red-200 text-xs text-red-700 font-medium">
                 {errorMsg}
               </div>
             )}
@@ -214,17 +184,17 @@ export default function Login() {
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                  {mode === 'api' ? 'Tên đăng nhập (Username)' : 'Email đăng nhập'}
+                  {mode === 'api' ? 'Tên đăng nhập' : 'Email'}
                 </label>
                 <div className="relative">
-                  <User className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <User className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                   <input
                     type={mode === 'api' ? 'text' : 'email'}
                     value={identifier}
                     onChange={(e) => setIdentifier(e.target.value)}
-                    placeholder={mode === 'api' ? 'VD: admin' : 'name@secuam.com'}
+                    placeholder={mode === 'api' ? 'Nhập tên đăng nhập' : 'name@secuam.com'}
                     autoComplete="username"
-                    className="w-full pl-10 pr-3.5 py-2.5 text-sm bg-white border border-slate-300 rounded-xl outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
+                    className="w-full pl-9 pr-3.5 py-2 text-sm bg-white border border-slate-300 rounded-[3px] outline-none focus:border-blue-600 focus:ring-1 focus:ring-blue-100"
                   />
                 </div>
               </div>
@@ -232,14 +202,14 @@ export default function Login() {
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1.5">Mật khẩu</label>
                 <div className="relative">
-                  <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                   <input
                     type={showPassword ? 'text' : 'password'}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    placeholder={mode === 'api' ? 'Tối thiểu 8 ký tự' : 'Nhập mật khẩu'}
+                    placeholder="Nhập mật khẩu"
                     autoComplete="current-password"
-                    className="w-full pl-10 pr-10 py-2.5 text-sm bg-white border border-slate-300 rounded-xl outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
+                    className="w-full pl-9 pr-10 py-2 text-sm bg-white border border-slate-300 rounded-[3px] outline-none focus:border-blue-600 focus:ring-1 focus:ring-blue-100"
                   />
                   <button
                     type="button"
@@ -255,20 +225,32 @@ export default function Login() {
               <button
                 type="submit"
                 disabled={submitting}
-                className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-blue-700 hover:bg-blue-800 disabled:opacity-60 text-white text-sm font-semibold shadow-sm transition-colors cursor-pointer"
+                className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-[3px] bg-blue-700 hover:bg-blue-800 disabled:opacity-60 text-white text-sm font-semibold transition-colors cursor-pointer"
               >
                 {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
-                {submitting ? 'Đang xác thực...' : 'Đăng nhập'}
+                {submitting ? 'Đang đăng nhập...' : 'Đăng nhập'}
               </button>
             </form>
+
+            <div className="mt-4 pt-3 border-t border-slate-100 text-center">
+              <button
+                type="button"
+                onClick={() => handleModeSwitch(mode === 'api' ? 'mock' : 'api')}
+                className="text-xs text-slate-500 hover:text-blue-700 cursor-pointer"
+              >
+                {mode === 'api'
+                  ? 'Dùng thử nhanh với dữ liệu mẫu (không cần máy chủ)'
+                  : 'Quay lại đăng nhập tài khoản hệ thống'}
+              </button>
+            </div>
           </div>
 
-          {/* Quick Demo Account Selector (visible in Mock mode or collapsible) */}
+          {/* Quick Demo Account Selector (only when switched to mock mode) */}
           {mode === 'mock' && (
-            <div className="bg-white rounded-2xl border border-slate-200 shadow-xs p-5">
-              <div className="flex items-center gap-2 text-xs font-semibold text-slate-800 mb-3">
-                <KeyRound className="w-4 h-4 text-blue-700" />
-                <span>Tài khoản Demo Offline (Nhấn để điền nhanh)</span>
+            <div className="bg-white rounded-sm border border-slate-200 p-4">
+              <div className="flex items-center gap-2 text-xs font-semibold text-slate-800 mb-2.5">
+                <KeyRound className="w-3.5 h-3.5 text-blue-700" />
+                <span>Chọn tài khoản mẫu</span>
               </div>
               <div className="space-y-2">
                 {DEMO_ACCOUNTS.map((acc) => (
@@ -276,19 +258,19 @@ export default function Login() {
                     key={acc.role}
                     type="button"
                     onClick={() => handleQuickFill(acc)}
-                    className={`w-full text-left p-3 rounded-xl border transition-all cursor-pointer ${
+                    className={`w-full text-left p-2.5 rounded-[3px] border transition-colors cursor-pointer ${
                       identifier === acc.email
                         ? 'border-blue-500 bg-blue-50/70'
                         : 'border-slate-200 hover:border-blue-300 hover:bg-slate-50'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-bold text-slate-900">{acc.label}</span>
-                      <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold ${acc.badgeClass}`}>
+                      <span className="text-xs font-semibold text-slate-900">{acc.label}</span>
+                      <span className={`px-1.5 py-0.5 rounded-[2px] text-[10px] font-semibold ${acc.badgeClass}`}>
                         {acc.role}
                       </span>
                     </div>
-                    <div className="text-[11px] font-mono text-blue-700 mt-1">
+                    <div className="text-[11px] font-mono text-blue-700 mt-0.5">
                       {acc.email} / {acc.password}
                     </div>
                   </button>

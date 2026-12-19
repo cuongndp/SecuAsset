@@ -66,9 +66,9 @@ export const USER_STATUS_META = {
 };
 
 export const ROLE_META = {
-  ADMIN: { label: 'Admin', tone: 'navy', homePath: '/admin/dashboard' },
-  MANAGER: { label: 'Manager', tone: 'blue', homePath: '/manager/dashboard' },
-  EMPLOYEE: { label: 'Employee', tone: 'emerald', homePath: '/employee/dashboard' },
+  ADMIN: { label: 'Quản trị viên', tone: 'navy', homePath: '/admin/dashboard' },
+  MANAGER: { label: 'Quản lý', tone: 'blue', homePath: '/manager/dashboard' },
+  EMPLOYEE: { label: 'Nhân viên', tone: 'emerald', homePath: '/employee/dashboard' },
 };
 
 export const PRIORITY_META = {

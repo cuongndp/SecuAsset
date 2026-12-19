@@ -26,7 +26,7 @@ export default function AdminSettings() {
       setForm(data);
       hydrateSettings(data);
     } catch (err) {
-      toast.error(err?.message || 'Không thể tải cấu hình hệ thống từ API.');
+      toast.error(err?.message || 'Không thể tải cấu hình hệ thống.');
     } finally {
       setLoading(false);
     }
@@ -43,7 +43,7 @@ export default function AdminSettings() {
         }
       })
       .catch((err) => {
-        if (active) toast.error(err?.message || 'Không thể tải cấu hình hệ thống từ API.');
+        if (active) toast.error(err?.message || 'Không thể tải cấu hình hệ thống.');
       });
     return () => {
       active = false;
@@ -86,29 +86,25 @@ export default function AdminSettings() {
     <div className="space-y-6">
       <PageHeader
         title="Cấu hình Hệ thống"
-        description={
-          isApiSession
-            ? 'Đang kết nối trực tiếp Backend API (/api/settings) với SQL Server.'
-            : 'Thiết lập thông tin chung, giao diện hiển thị, cảnh báo tự động và thông tin quản trị viên.'
-        }
+        description="Thiết lập thông tin chung, giao diện hiển thị, cảnh báo tự động và thông tin quản trị viên."
         actions={
           isApiSession ? (
             <button
               type="button"
               onClick={() => loadApiSettings(true)}
               disabled={loading}
-              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-sm font-medium cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-medium cursor-pointer"
             >
-              <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-              Tải lại
+              <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+              Làm mới
             </button>
           ) : (
             <button
               type="button"
               onClick={handleResetDemo}
-              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-sm font-medium cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-medium cursor-pointer"
             >
-              <RotateCcw className="w-4 h-4" />
+              <RotateCcw className="w-3.5 h-3.5" />
               Khôi phục dữ liệu mẫu
             </button>
           )
@@ -118,12 +114,12 @@ export default function AdminSettings() {
       {isApiSession && loading && !form.updatedAt ? (
         <LoadingState message="Đang tải cấu hình hệ thống..." />
       ) : (
-        <form onSubmit={handleSave} className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <form onSubmit={handleSave} className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           {/* Thông tin hệ thống */}
-          <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs space-y-4">
-            <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100">
-              <Server className="w-5 h-5 text-blue-700" />
-              <h3 className="text-base font-bold text-slate-900">Thông tin hệ thống</h3>
+          <div className="bg-white rounded-sm border border-slate-200 p-4 space-y-3.5">
+            <div className="flex items-center gap-2 pb-2.5 border-b border-slate-100">
+              <Server className="w-4 h-4 text-blue-700" />
+              <h3 className="text-sm font-semibold text-slate-900">Thông tin hệ thống</h3>
             </div>
             <FormField label="Tên hệ thống" required>
               <input
@@ -133,7 +129,7 @@ export default function AdminSettings() {
                 className={inputClassName()}
               />
             </FormField>
-            <FormField label="Mô tả / Khẩu hiệu">
+            <FormField label="Mô tả ngắn">
               <input
                 type="text"
                 value={form.systemSubtitle}
@@ -149,7 +145,7 @@ export default function AdminSettings() {
                 className={inputClassName()}
               />
             </FormField>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <FormField label="Email hỗ trợ kỹ thuật" required>
                 <input
                   type="email"
@@ -179,10 +175,10 @@ export default function AdminSettings() {
           </div>
 
           {/* Cấu hình giao diện */}
-          <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs space-y-4">
-            <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100">
-              <Monitor className="w-5 h-5 text-blue-700" />
-              <h3 className="text-base font-bold text-slate-900">Cấu hình giao diện</h3>
+          <div className="bg-white rounded-sm border border-slate-200 p-4 space-y-3.5">
+            <div className="flex items-center gap-2 pb-2.5 border-b border-slate-100">
+              <Monitor className="w-4 h-4 text-blue-700" />
+              <h3 className="text-sm font-semibold text-slate-900">Giao diện hiển thị</h3>
             </div>
             <FormField label="Bảng màu chủ đạo">
               <select
@@ -190,67 +186,71 @@ export default function AdminSettings() {
                 onChange={(e) => setForm({ ...form, primaryTheme: e.target.value })}
                 className={inputClassName()}
               >
-                <option value="navy-blue">Xanh Navy & Xanh dương Doanh nghiệp (Mặc định)</option>
+                <option value="navy-blue">Xanh Navy & Xanh dương (Mặc định)</option>
                 <option value="slate-blue">Xám Slate & Xanh dương</option>
               </select>
             </FormField>
-            <label className="flex items-center justify-between p-3 rounded-xl border border-slate-200 cursor-pointer hover:bg-slate-50">
-              <div>
-                <div className="text-sm font-medium text-slate-800">Hiển thị thanh điều hướng Breadcrumb</div>
-                <div className="text-xs text-slate-500">Hiển thị đường dẫn phân cấp ở đầu mỗi trang nội dung</div>
-              </div>
-              <input
-                type="checkbox"
-                checked={form.showBreadcrumb}
-                onChange={(e) => setForm({ ...form, showBreadcrumb: e.target.checked })}
-                className="w-4 h-4 accent-blue-700"
-              />
-            </label>
-            <label className="flex items-center justify-between p-3 rounded-xl border border-slate-200 cursor-pointer hover:bg-slate-50">
-              <div>
-                <div className="text-sm font-medium text-slate-800">Thu gọn Sidebar mặc định</div>
-                <div className="text-xs text-slate-500">Ưu tiên không gian rộng cho bảng dữ liệu lớn</div>
-              </div>
-              <input
-                type="checkbox"
-                checked={form.compactSidebarDefault}
-                onChange={(e) => setForm({ ...form, compactSidebarDefault: e.target.checked })}
-                className="w-4 h-4 accent-blue-700"
-              />
-            </label>
+            <div className="divide-y divide-slate-100 border-t border-slate-100">
+              <label className="flex items-center justify-between py-2.5 cursor-pointer">
+                <div>
+                  <div className="text-sm font-medium text-slate-800">Hiển thị thanh điều hướng Breadcrumb</div>
+                  <div className="text-xs text-slate-500">Hiển thị đường dẫn phân cấp ở đầu trang</div>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={form.showBreadcrumb}
+                  onChange={(e) => setForm({ ...form, showBreadcrumb: e.target.checked })}
+                  className="w-4 h-4 accent-blue-700"
+                />
+              </label>
+              <label className="flex items-center justify-between py-2.5 cursor-pointer">
+                <div>
+                  <div className="text-sm font-medium text-slate-800">Thu gọn thanh bên mặc định</div>
+                  <div className="text-xs text-slate-500">Tăng chiều ngang hiển thị cho bảng dữ liệu</div>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={form.compactSidebarDefault}
+                  onChange={(e) => setForm({ ...form, compactSidebarDefault: e.target.checked })}
+                  className="w-4 h-4 accent-blue-700"
+                />
+              </label>
+            </div>
           </div>
 
           {/* Cấu hình thông báo */}
-          <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs space-y-4">
-            <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100">
-              <Bell className="w-5 h-5 text-blue-700" />
-              <h3 className="text-base font-bold text-slate-900">Cấu hình thông báo & Cảnh báo</h3>
+          <div className="bg-white rounded-sm border border-slate-200 p-4 space-y-3.5">
+            <div className="flex items-center gap-2 pb-2.5 border-b border-slate-100">
+              <Bell className="w-4 h-4 text-blue-700" />
+              <h3 className="text-sm font-semibold text-slate-900">Thông báo & cảnh báo</h3>
             </div>
-            <label className="flex items-center justify-between p-3 rounded-xl border border-slate-200 cursor-pointer hover:bg-slate-50">
-              <div>
-                <div className="text-sm font-medium text-slate-800">Thông báo sự cố qua Email</div>
-                <div className="text-xs text-slate-500">Tự động gửi cảnh báo khi có phiếu báo hỏng khẩn cấp</div>
-              </div>
-              <input
-                type="checkbox"
-                checked={form.enableEmailNotification}
-                onChange={(e) => setForm({ ...form, enableEmailNotification: e.target.checked })}
-                className="w-4 h-4 accent-blue-700"
-              />
-            </label>
-            <label className="flex items-center justify-between p-3 rounded-xl border border-slate-200 cursor-pointer hover:bg-slate-50">
-              <div>
-                <div className="text-sm font-medium text-slate-800">Hiển thị chuông thông báo trực tiếp</div>
-                <div className="text-xs text-slate-500">Cập nhật thông báo bàn giao & sửa chữa trên thanh Header</div>
-              </div>
-              <input
-                type="checkbox"
-                checked={form.enableBrowserAlert}
-                onChange={(e) => setForm({ ...form, enableBrowserAlert: e.target.checked })}
-                className="w-4 h-4 accent-blue-700"
-              />
-            </label>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="divide-y divide-slate-100">
+              <label className="flex items-center justify-between py-2.5 cursor-pointer">
+                <div>
+                  <div className="text-sm font-medium text-slate-800">Thông báo sự cố qua Email</div>
+                  <div className="text-xs text-slate-500">Gửi cảnh báo khi có phiếu báo hỏng khẩn cấp</div>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={form.enableEmailNotification}
+                  onChange={(e) => setForm({ ...form, enableEmailNotification: e.target.checked })}
+                  className="w-4 h-4 accent-blue-700"
+                />
+              </label>
+              <label className="flex items-center justify-between py-2.5 cursor-pointer">
+                <div>
+                  <div className="text-sm font-medium text-slate-800">Thông báo trực tiếp trên giao diện</div>
+                  <div className="text-xs text-slate-500">Hiển thị nhắc nhở bàn giao và sửa chữa ở thanh trên</div>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={form.enableBrowserAlert}
+                  onChange={(e) => setForm({ ...form, enableBrowserAlert: e.target.checked })}
+                  className="w-4 h-4 accent-blue-700"
+                />
+              </label>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-1">
               <FormField label="Nhắc trước hết bảo hành (ngày)">
                 <input
                   type="number"
@@ -275,12 +275,12 @@ export default function AdminSettings() {
           </div>
 
           {/* Thông tin quản trị viên */}
-          <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs space-y-4">
-            <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100">
-              <UserCheck className="w-5 h-5 text-blue-700" />
-              <h3 className="text-base font-bold text-slate-900">Thông tin Quản trị viên phụ trách</h3>
+          <div className="bg-white rounded-sm border border-slate-200 p-4 space-y-3.5">
+            <div className="flex items-center gap-2 pb-2.5 border-b border-slate-100">
+              <UserCheck className="w-4 h-4 text-blue-700" />
+              <h3 className="text-sm font-semibold text-slate-900">Quản trị viên phụ trách</h3>
             </div>
-            <FormField label="Họ tên Quản trị viên chính">
+            <FormField label="Họ tên người phụ trách">
               <input
                 type="text"
                 value={form.adminContactName}
@@ -296,7 +296,7 @@ export default function AdminSettings() {
                 className={inputClassName()}
               />
             </FormField>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <FormField label="Số điện thoại">
                 <input
                   type="text"
@@ -322,10 +322,10 @@ export default function AdminSettings() {
             <button
               type="submit"
               disabled={saving}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-blue-700 hover:bg-blue-800 disabled:opacity-60 text-white text-sm font-semibold shadow-xs cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-sm bg-blue-700 hover:bg-blue-800 disabled:opacity-60 text-white text-xs font-medium cursor-pointer"
             >
-              {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-              Lưu toàn bộ cấu hình
+              {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
+              Lưu cấu hình
             </button>
           </div>
         </form>

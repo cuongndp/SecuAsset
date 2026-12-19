@@ -1,5 +1,6 @@
 import { authorizedFetch } from './authService';
 import { parseApiJson } from './auditLogService';
+import { invalidateClientCache } from './clientCache';
 
 const API_BASE = '/api/repair-requests';
 
@@ -62,6 +63,8 @@ export async function createRepairRequestApi(payload) {
     }),
   });
   const json = await parseApiJson(response, 'Không thể gửi phiếu yêu cầu sửa chữa.');
+  invalidateClientCache('dashboard:employee');
+  invalidateClientCache('dashboard:manager');
   return mapRepairRequest(json.data);
 }
 
@@ -77,5 +80,7 @@ export async function updateRepairRequestStatusApi(id, payload) {
     }),
   });
   const json = await parseApiJson(response, 'Không thể cập nhật trạng thái phiếu yêu cầu.');
+  invalidateClientCache('dashboard:employee');
+  invalidateClientCache('dashboard:manager');
   return mapRepairRequest(json.data);
 }

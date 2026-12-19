@@ -26,7 +26,7 @@ export function Badge({ children, tone = 'slate', dot = false, className = '' })
   const dotClass = DOT_CLASSES[tone] || DOT_CLASSES.slate;
   return (
     <span
-      className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium border whitespace-nowrap ${toneClass} ${className}`}
+      className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[2px] text-[11px] leading-tight font-medium border whitespace-nowrap ${toneClass} ${className}`}
     >
       {dot && <span className={`w-1.5 h-1.5 rounded-full ${dotClass}`} />}
       {children}

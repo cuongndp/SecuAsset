@@ -27,7 +27,7 @@ export function ConfirmDialog({
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 cursor-pointer"
+            className="px-3.5 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded-[3px] hover:bg-slate-50 cursor-pointer"
           >
             {cancelText}
           </button>
@@ -37,7 +37,7 @@ export function ConfirmDialog({
               onConfirm();
               onClose();
             }}
-            className={`px-4 py-2 text-sm font-medium rounded-lg shadow-xs cursor-pointer ${confirmClasses}`}
+            className={`px-3.5 py-1.5 text-xs font-medium rounded-[3px] cursor-pointer ${confirmClasses}`}
           >
             {confirmText}
           </button>
@@ -45,14 +45,10 @@ export function ConfirmDialog({
       }
     >
       <div className="flex items-start gap-3">
-        <div
-          className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
-            variant === 'danger' ? 'bg-red-50 text-red-600' : 'bg-blue-50 text-blue-600'
-          }`}
-        >
-          <AlertTriangle className="w-5 h-5" />
-        </div>
-        <p className="text-sm text-slate-600 leading-relaxed pt-0.5">{message}</p>
+        <AlertTriangle
+          className={`w-5 h-5 shrink-0 mt-0.5 ${variant === 'danger' ? 'text-red-600' : 'text-blue-600'}`}
+        />
+        <p className="text-sm text-slate-600 leading-relaxed">{message}</p>
       </div>
     </Modal>
   );

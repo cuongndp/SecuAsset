@@ -25,7 +25,7 @@ async function parseApiJson(response, fallbackMsg) {
 
 function mapSettings(s) {
   return {
-    systemName: s.systemName || 'SecuAM Enterprise',
+    systemName: s.systemName || 'SecuAM',
     systemSubtitle: s.systemSubtitle || '',
     companyName: s.companyName || '',
     supportEmail: s.supportEmail || '',

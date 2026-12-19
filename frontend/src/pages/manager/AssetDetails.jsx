@@ -94,7 +94,7 @@ export default function ManagerAssetDetails() {
 
   if (!asset) {
     return (
-      <div className="bg-white rounded-xl border border-slate-200 p-6">
+      <div className="bg-white rounded-sm border border-slate-200 p-6">
         <EmptyState
           title="Không tìm thấy tài sản"
           description="Tài sản này không tồn tại hoặc đã bị xóa khỏi hệ thống."
@@ -102,7 +102,7 @@ export default function ManagerAssetDetails() {
             <button
               type="button"
               onClick={() => navigate('/manager/assets')}
-              className="px-4 py-2 rounded-lg bg-blue-700 text-white text-sm font-medium cursor-pointer"
+              className="px-4 py-2 rounded-sm bg-blue-700 text-white text-sm font-medium cursor-pointer"
             >
               Quay lại danh sách
             </button>
@@ -132,7 +132,7 @@ export default function ManagerAssetDetails() {
                 type="button"
                 onClick={loadAssetDetail}
                 disabled={loading}
-                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-sm font-medium cursor-pointer disabled:opacity-50"
+                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-sm bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-sm font-medium cursor-pointer disabled:opacity-50"
               >
                 <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
                 Làm mới
@@ -141,7 +141,7 @@ export default function ManagerAssetDetails() {
             <button
               type="button"
               onClick={() => navigate('/manager/assets')}
-              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-sm font-medium cursor-pointer"
+              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-sm bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-sm font-medium cursor-pointer"
             >
               <ArrowLeft className="w-4 h-4" />
               Quay lại
@@ -149,7 +149,7 @@ export default function ManagerAssetDetails() {
             <button
               type="button"
               onClick={() => setEditOpen(true)}
-              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-sm font-medium cursor-pointer"
+              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-sm bg-blue-700 hover:bg-blue-800 text-white text-sm font-medium cursor-pointer"
             >
               <Pencil className="w-4 h-4" />
               Chỉnh sửa
@@ -158,7 +158,7 @@ export default function ManagerAssetDetails() {
               <button
                 type="button"
                 onClick={() => setDisposeConfirm(true)}
-                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-red-50 border border-red-200 hover:bg-red-100 text-red-700 text-sm font-medium cursor-pointer"
+                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-sm bg-red-50 border border-red-200 hover:bg-red-100 text-red-700 text-sm font-medium cursor-pointer"
               >
                 <Ban className="w-4 h-4" />
                 Ngừng sử dụng
@@ -171,11 +171,11 @@ export default function ManagerAssetDetails() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Left: Image & QR */}
         <div className="space-y-6">
-          <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs space-y-4">
+          <div className="bg-white rounded-sm border border-slate-200 p-5 space-y-4">
             <img
               src={asset.image}
               alt={asset.name}
-              className="w-full h-48 object-cover rounded-xl border border-slate-200 bg-slate-100"
+              className="w-full h-48 object-cover rounded-sm border border-slate-200 bg-slate-100"
             />
             <div className="flex flex-wrap items-center gap-2">
               <Badge tone={statusMeta.tone} dot>
@@ -186,7 +186,7 @@ export default function ManagerAssetDetails() {
             <p className="text-xs text-slate-600 leading-relaxed">{asset.description || 'Chưa có mô tả chi tiết.'}</p>
           </div>
 
-          <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs flex flex-col items-center text-center">
+          <div className="bg-white rounded-sm border border-slate-200 p-5 flex flex-col items-center text-center">
             <h3 className="text-sm font-bold text-slate-900 mb-3">Mã QR Định danh Thiết bị</h3>
             <QRCodeDisplay
               value={qrValue}
@@ -201,7 +201,7 @@ export default function ManagerAssetDetails() {
 
         {/* Right: Technical specs & History */}
         <div className="lg:col-span-2 space-y-6">
-          <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs">
+          <div className="bg-white rounded-sm border border-slate-200 p-5">
             <h3 className="text-base font-bold text-slate-900 mb-4 pb-3 border-b border-slate-100">
               Thông tin kỹ thuật & Quản lý
             </h3>
@@ -223,7 +223,7 @@ export default function ManagerAssetDetails() {
             </div>
           </div>
 
-          <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs">
+          <div className="bg-white rounded-sm border border-slate-200 p-5">
             <h3 className="text-base font-bold text-slate-900 mb-4 pb-3 border-b border-slate-100">
               Lịch sử vòng đời tài sản
             </h3>
@@ -300,8 +300,8 @@ export default function ManagerAssetDetails() {
 
 function InfoRow({ label, value, mono = false, strong = false, icon: Icon }) {
   return (
-    <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">
-      <div className="text-[11px] font-medium text-slate-500 uppercase tracking-wide flex items-center gap-1">
+    <div className="p-3 rounded-sm bg-slate-50 border border-slate-100">
+      <div className="text-[11px] font-medium text-slate-500 flex items-center gap-1">
         {Icon && <Icon className="w-3.5 h-3.5 text-slate-400" />}
         {label}
       </div>
