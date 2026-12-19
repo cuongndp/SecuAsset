@@ -1,9 +1,14 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Bell, CheckCheck, LogOut, Menu, RefreshCw, RotateCcw, Shield, User } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
 import { useData } from '../../hooks/useData';
 import { useToast } from '../../hooks/useToast';
+import {
+  getNotificationsApi,
+  markAllNotificationsReadApi,
+  markNotificationReadApi,
+} from '../../services/notificationService';
 import { ROLE_META } from '../../utils/formatters';
 import { getThemeConfig } from '../../utils/themeConfig';
 import { Badge } from '../common/Badge';
@@ -18,9 +23,34 @@ export function Header({ workspaceTitle, onOpenMobileMenu, profilePath, themeCod
   const [notifOpen, setNotifOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [apiNotifications, setApiNotifications] = useState([]);
+  const [apiUnreadCount, setApiUnreadCount] = useState(0);
+  const [loadingNotifs, setLoadingNotifs] = useState(false);
 
   const notifRef = useRef(null);
   const accountRef = useRef(null);
+
+  const loadNotifications = useCallback(async () => {
+    if (!isApiSession) return;
+    setLoadingNotifs(true);
+    try {
+      const feed = await getNotificationsApi({ limit: 20 });
+      setApiNotifications(feed.items);
+      setApiUnreadCount(feed.unreadCount);
+    } catch {
+      // Keep previous notifications silently on background refresh failure
+    } finally {
+      setLoadingNotifs(false);
+    }
+  }, [isApiSession]);
+
+  useEffect(() => {
+    if (!isApiSession || !currentUser?.id) return undefined;
+    const timer = setTimeout(() => {
+      loadNotifications();
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [isApiSession, currentUser?.id, loadNotifications]);
 
   useEffect(() => {
     const handleClickOutside = (e) => {
@@ -41,8 +71,46 @@ export function Header({ workspaceTitle, onOpenMobileMenu, profilePath, themeCod
     return matchRole && matchUser;
   });
 
-  const unreadCount = roleNotifications.filter((n) => !n.read).length;
+  const displayedNotifications = isApiSession ? apiNotifications : roleNotifications;
+  const unreadCount = isApiSession
+    ? apiUnreadCount
+    : roleNotifications.filter((n) => !n.read).length;
   const roleMeta = ROLE_META[currentUser?.role] || { label: currentUser?.role, tone: 'blue' };
+
+  const handleToggleNotifications = () => {
+    const nextOpen = !notifOpen;
+    setNotifOpen(nextOpen);
+    if (nextOpen && isApiSession) {
+      loadNotifications();
+    }
+  };
+
+  const handleMarkAllRead = async () => {
+    if (!isApiSession) {
+      markNotificationsRead(currentUser?.role, currentUser?.id);
+      return;
+    }
+    try {
+      await markAllNotificationsReadApi();
+      setApiNotifications((prev) => prev.map((item) => ({ ...item, read: true })));
+      setApiUnreadCount(0);
+    } catch (err) {
+      toast.error(err.message || 'Không thể đánh dấu đã đọc thông báo.');
+    }
+  };
+
+  const handleNotificationClick = async (item) => {
+    if (!isApiSession || item.read) return;
+    try {
+      await markNotificationReadApi(item.id);
+      setApiNotifications((prev) =>
+        prev.map((n) => (n.id === item.id ? { ...n, read: true } : n))
+      );
+      setApiUnreadCount((prev) => Math.max(0, prev - 1));
+    } catch {
+      // Ignore transient error on single item read mark
+    }
+  };
 
   const handleLogout = async () => {
     await logout();
@@ -101,7 +169,7 @@ export function Header({ workspaceTitle, onOpenMobileMenu, profilePath, themeCod
         <div className="relative" ref={notifRef}>
           <button
             type="button"
-            onClick={() => setNotifOpen((prev) => !prev)}
+            onClick={handleToggleNotifications}
             className="relative p-2 rounded-[3px] text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-colors cursor-pointer"
             aria-label="Thông báo"
           >
@@ -120,7 +188,7 @@ export function Header({ workspaceTitle, onOpenMobileMenu, profilePath, themeCod
                 {unreadCount > 0 && (
                   <button
                     type="button"
-                    onClick={() => markNotificationsRead(currentUser?.role, currentUser?.id)}
+                    onClick={handleMarkAllRead}
                     className="inline-flex items-center gap-1 text-xs font-medium text-blue-700 hover:text-blue-800 cursor-pointer"
                   >
                     <CheckCheck className="w-3.5 h-3.5" />
@@ -129,13 +197,18 @@ export function Header({ workspaceTitle, onOpenMobileMenu, profilePath, themeCod
                 )}
               </div>
               <div className="max-h-80 overflow-y-auto divide-y divide-slate-100">
-                {roleNotifications.length === 0 ? (
+                {isApiSession && loadingNotifs && displayedNotifications.length === 0 ? (
+                  <div className="p-6 text-center text-xs text-slate-500">Đang tải thông báo...</div>
+                ) : displayedNotifications.length === 0 ? (
                   <div className="p-6 text-center text-xs text-slate-500">Không có thông báo mới.</div>
                 ) : (
-                  roleNotifications.slice(0, 8).map((item) => (
+                  displayedNotifications.slice(0, 10).map((item) => (
                     <div
                       key={item.id}
-                      className={`p-3 text-xs transition-colors ${!item.read ? 'bg-blue-50/40' : 'bg-white'}`}
+                      onClick={() => handleNotificationClick(item)}
+                      className={`p-3 text-xs transition-colors ${
+                        !item.read ? 'bg-blue-50/40 cursor-pointer hover:bg-blue-50/70' : 'bg-white'
+                      }`}
                     >
                       <div className="flex items-start justify-between gap-2">
                         <span className="font-semibold text-slate-800">{item.title}</span>
