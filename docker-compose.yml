@@ -49,15 +49,34 @@ services:
       Jwt__Key: ${JWT_KEY}
       Jwt__Issuer: SecuAM
       Jwt__Audience: SecuAM.Web
+      Smtp__Host: ${SMTP_HOST:-mailpit}
+      Smtp__Port: ${SMTP_PORT:-1025}
+      Smtp__Username: ${SMTP_USER:-}
+      Smtp__Password: ${SMTP_PASS:-}
+      Smtp__FromEmail: ${SMTP_FROM:-noreply@secuam.local}
+      Smtp__FromName: ${SMTP_FROM_NAME:-SecuAM Security}
+      Smtp__EnableSsl: ${SMTP_SSL:-}
     depends_on:
       db:
         condition: service_healthy
       redis:
         condition: service_started
+      mailpit:
+        condition: service_started
     ports:
       - "5080:8080"
     volumes:
       - uploads_data:/app/uploads
+    networks:
+      - secuam-net
+
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: secuam-mailpit
+    restart: unless-stopped
+    ports:
+      - "8025:8025"
+      - "1025:1025"
     networks:
       - secuam-net
 

@@ -14,6 +14,7 @@ import { DataTable } from '../../components/tables/DataTable';
 import { Badge } from '../../components/common/Badge';
 import { Modal } from '../../components/common/Modal';
 import { FormField } from '../../components/forms/FormField';
+import { SearchableSelect } from '../../components/forms/SearchableSelect';
 import { inputClassName } from '../../components/forms/formStyles';
 import {
   formatCurrencyVND,
@@ -112,7 +113,7 @@ export default function ManagerMaintenance() {
   const openCreate = () => {
     setEditing(null);
     setForm({
-      assetId: assetsList.find((a) => a.status !== 'DISPOSED')?.id || '',
+      assetId: '',
       title: '',
       type: 'PREVENTIVE',
       scheduledDate: getTodayISO(),
@@ -398,20 +399,21 @@ export default function ManagerMaintenance() {
       >
         <form id="mnt-form" onSubmit={handleSubmit} className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <FormField label="Thiết bị" required className="sm:col-span-2">
-            <select
+            <SearchableSelect
               disabled={Boolean(editing)}
               value={form.assetId}
-              onChange={(e) => setForm({ ...form, assetId: e.target.value })}
-              className={inputClassName()}
-            >
-              {assetsList
+              onChange={(val) => setForm({ ...form, assetId: val })}
+              placeholder="Nhập mã hoặc tên thiết bị cần bảo trì..."
+              emptyMessage="Không có thiết bị khả dụng"
+              options={assetsList
                 .filter((a) => a.status !== 'DISPOSED')
-                .map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.code} — {a.name}
-                  </option>
-                ))}
-            </select>
+                .map((a) => ({
+                  value: a.id,
+                  label: `${a.code} — ${a.name}`,
+                  sublabel: [a.brand, a.model, a.serialNumber].filter(Boolean).join(' • '),
+                  keywords: `${a.code} ${a.name} ${a.brand || ''} ${a.model || ''} ${a.serialNumber || ''}`,
+                }))}
+            />
           </FormField>
 
           <FormField label="Nội dung bảo trì / sửa chữa" required className="sm:col-span-2">

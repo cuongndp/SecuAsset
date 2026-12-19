@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
-import { Eye, EyeOff, KeyRound, Loader2, Lock, User } from 'lucide-react';
+import { ArrowLeft, Eye, EyeOff, KeyRound, Loader2, Lock, Mail, ShieldCheck, User } from 'lucide-react';
 import { SecuAMLogo } from '../../assets/icons/brandIcons';
 import { useAuth } from '../../hooks/useAuth';
 import { useToast } from '../../hooks/useToast';
+import { forgotPasswordApi, resetPasswordWithOtpApi } from '../../services/authService';
 import { ROLE_META } from '../../utils/formatters';
 import { LoadingState } from '../../components/common/LoadingState';
 
@@ -40,11 +41,18 @@ export default function Login() {
   const navigate = useNavigate();
 
   const [mode, setMode] = useState('api'); // 'api' | 'mock'
+  const [viewMode, setViewMode] = useState('login'); // 'login' | 'forgot-step1' | 'forgot-step2'
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+
+  const [recoveryIdentifier, setRecoveryIdentifier] = useState('');
+  const [otpCode, setOtpCode] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [recoveryInfo, setRecoveryInfo] = useState('');
 
   if (isBootstrapping) {
     return (
@@ -61,6 +69,7 @@ export default function Login() {
 
   const handleModeSwitch = (nextMode) => {
     setMode(nextMode);
+    setViewMode('login');
     setErrorMsg('');
     if (nextMode === 'mock') {
       setIdentifier('admin@secuam.com');
@@ -68,6 +77,75 @@ export default function Login() {
     } else {
       setIdentifier('');
       setPassword('');
+    }
+  };
+
+  const openRecovery = () => {
+    setErrorMsg('');
+    setRecoveryInfo('');
+    setOtpCode('');
+    setNewPassword('');
+    setConfirmPassword('');
+    setRecoveryIdentifier(mode === 'api' ? identifier : '');
+    setViewMode('forgot-step1');
+  };
+
+  const handleSendOtp = async (e) => {
+    e.preventDefault();
+    setErrorMsg('');
+    if (recoveryIdentifier.trim().length < 3) {
+      setErrorMsg('Vui lòng nhập Tên đăng nhập hoặc Email hợp lệ.');
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const res = await forgotPasswordApi(recoveryIdentifier);
+      setRecoveryInfo(res.message);
+      setViewMode('forgot-step2');
+      toast.success(res.message);
+    } catch (err) {
+      setErrorMsg(err.message || 'Không thể gửi mã OTP.');
+      toast.error(err.message || 'Không thể gửi mã OTP.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleResetWithOtp = async (e) => {
+    e.preventDefault();
+    setErrorMsg('');
+    if (!/^\d{6}$/.test(otpCode.trim())) {
+      setErrorMsg('Mã OTP phải gồm đúng 6 chữ số.');
+      return;
+    }
+    if (newPassword.length < 8) {
+      setErrorMsg('Mật khẩu mới phải có ít nhất 8 ký tự.');
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setErrorMsg('Mật khẩu xác nhận không khớp.');
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const msg = await resetPasswordWithOtpApi({
+        identifier: recoveryIdentifier,
+        otp: otpCode,
+        newPassword,
+        confirmPassword,
+      });
+      toast.success(msg);
+      setIdentifier(recoveryIdentifier.trim());
+      setPassword('');
+      setViewMode('login');
+      setRecoveryInfo('');
+    } catch (err) {
+      setErrorMsg(err.message || 'Không thể đặt lại mật khẩu.');
+      toast.error(err.message || 'Không thể đặt lại mật khẩu.');
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -167,11 +245,17 @@ export default function Login() {
         <div className="w-full max-w-md space-y-4">
           <div className="bg-white rounded-sm border border-slate-200 shadow-sm p-6 sm:p-7">
             <div className="mb-5">
-              <h3 className="text-lg font-bold text-slate-900">Đăng nhập hệ thống</h3>
+              <h3 className="text-lg font-bold text-slate-900">
+                {viewMode === 'login' ? 'Đăng nhập hệ thống' : 'Khôi phục mật khẩu & mở khóa'}
+              </h3>
               <p className="text-xs text-slate-500 mt-1">
-                {mode === 'api'
-                  ? 'Nhập tên đăng nhập và mật khẩu được cấp để tiếp tục.'
-                  : 'Đang dùng chế độ dữ liệu mẫu ngoại tuyến. Chọn tài khoản bên dưới để vào nhanh.'}
+                {viewMode === 'login'
+                  ? mode === 'api'
+                    ? 'Nhập tên đăng nhập và mật khẩu được cấp để tiếp tục.'
+                    : 'Đang dùng chế độ dữ liệu mẫu ngoại tuyến. Chọn tài khoản bên dưới để vào nhanh.'
+                  : viewMode === 'forgot-step1'
+                    ? 'Nhập tên đăng nhập hoặc email để nhận mã OTP 6 chữ số.'
+                    : 'Nhập mã OTP đã nhận qua email cùng mật khẩu mới để đặt lại và mở khóa tài khoản.'}
               </p>
             </div>
 
@@ -181,56 +265,201 @@ export default function Login() {
               </div>
             )}
 
-            <form onSubmit={handleSubmit} className="space-y-4">
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                  {mode === 'api' ? 'Tên đăng nhập' : 'Email'}
-                </label>
-                <div className="relative">
-                  <User className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                  <input
-                    type={mode === 'api' ? 'text' : 'email'}
-                    value={identifier}
-                    onChange={(e) => setIdentifier(e.target.value)}
-                    placeholder={mode === 'api' ? 'Nhập tên đăng nhập' : 'name@secuam.com'}
-                    autoComplete="username"
-                    className="w-full pl-9 pr-3.5 py-2 text-sm bg-white border border-slate-300 rounded-[3px] outline-none focus:border-blue-600 focus:ring-1 focus:ring-blue-100"
-                  />
-                </div>
+            {recoveryInfo && viewMode === 'forgot-step2' && (
+              <div className="mb-4 p-3 rounded-[3px] bg-blue-50 border border-blue-200 text-xs text-blue-800 font-medium">
+                {recoveryInfo}
               </div>
+            )}
 
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">Mật khẩu</label>
-                <div className="relative">
-                  <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                  <input
-                    type={showPassword ? 'text' : 'password'}
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Nhập mật khẩu"
-                    autoComplete="current-password"
-                    className="w-full pl-9 pr-10 py-2 text-sm bg-white border border-slate-300 rounded-[3px] outline-none focus:border-blue-600 focus:ring-1 focus:ring-blue-100"
-                  />
+            {viewMode === 'login' && (
+              <form onSubmit={handleSubmit} className="space-y-4">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                    {mode === 'api' ? 'Tên đăng nhập' : 'Email'}
+                  </label>
+                  <div className="relative">
+                    <User className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      type={mode === 'api' ? 'text' : 'email'}
+                      value={identifier}
+                      onChange={(e) => setIdentifier(e.target.value)}
+                      placeholder={mode === 'api' ? 'Nhập tên đăng nhập' : 'name@secuam.com'}
+                      autoComplete="username"
+                      className="w-full pl-9 pr-3.5 py-2 text-sm bg-white border border-slate-300 rounded-[3px] outline-none focus:border-blue-600 focus:ring-1 focus:ring-blue-100"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <div className="flex items-center justify-between mb-1.5">
+                    <label className="block text-xs font-semibold text-slate-700">Mật khẩu</label>
+                    {mode === 'api' && (
+                      <button
+                        type="button"
+                        onClick={openRecovery}
+                        className="text-xs font-medium text-blue-700 hover:underline cursor-pointer"
+                      >
+                        Quên mật khẩu / Mở khóa?
+                      </button>
+                    )}
+                  </div>
+                  <div className="relative">
+                    <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      type={showPassword ? 'text' : 'password'}
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder="Nhập mật khẩu"
+                      autoComplete="current-password"
+                      className="w-full pl-9 pr-10 py-2 text-sm bg-white border border-slate-300 rounded-[3px] outline-none focus:border-blue-600 focus:ring-1 focus:ring-blue-100"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((prev) => !prev)}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+                      aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                    >
+                      {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-[3px] bg-blue-700 hover:bg-blue-800 disabled:opacity-60 text-white text-sm font-semibold transition-colors cursor-pointer"
+                >
+                  {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
+                  {submitting ? 'Đang đăng nhập...' : 'Đăng nhập'}
+                </button>
+              </form>
+            )}
+
+            {viewMode === 'forgot-step1' && (
+              <form onSubmit={handleSendOtp} className="space-y-4">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                    Tên đăng nhập hoặc Email
+                  </label>
+                  <div className="relative">
+                    <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      value={recoveryIdentifier}
+                      onChange={(e) => setRecoveryIdentifier(e.target.value)}
+                      placeholder="VD: admin hoặc ten@congty.com"
+                      className="w-full pl-9 pr-3.5 py-2 text-sm bg-white border border-slate-300 rounded-[3px] outline-none focus:border-blue-600 focus:ring-1 focus:ring-blue-100"
+                    />
+                  </div>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-[3px] bg-blue-700 hover:bg-blue-800 disabled:opacity-60 text-white text-sm font-semibold transition-colors cursor-pointer"
+                >
+                  {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
+                  {submitting ? 'Đang gửi mã OTP...' : 'Gửi mã OTP qua Email'}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setViewMode('login');
+                    setErrorMsg('');
+                  }}
+                  className="w-full inline-flex items-center justify-center gap-1.5 text-xs text-slate-600 hover:text-slate-900 cursor-pointer"
+                >
+                  <ArrowLeft className="w-3.5 h-3.5" />
+                  Quay lại đăng nhập
+                </button>
+              </form>
+            )}
+
+            {viewMode === 'forgot-step2' && (
+              <form onSubmit={handleResetWithOtp} className="space-y-3.5">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                    Mã OTP (6 chữ số)
+                  </label>
+                  <div className="relative">
+                    <ShieldCheck className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={6}
+                      value={otpCode}
+                      onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                      placeholder="Nhập 6 chữ số OTP"
+                      className="w-full pl-9 pr-3.5 py-2 text-sm font-mono tracking-widest bg-white border border-slate-300 rounded-[3px] outline-none focus:border-blue-600 focus:ring-1 focus:ring-blue-100"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                    Mật khẩu mới (tối thiểu 8 ký tự)
+                  </label>
+                  <div className="relative">
+                    <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="password"
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                      placeholder="Nhập mật khẩu mới"
+                      className="w-full pl-9 pr-3.5 py-2 text-sm bg-white border border-slate-300 rounded-[3px] outline-none focus:border-blue-600 focus:ring-1 focus:ring-blue-100"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                    Xác nhận mật khẩu mới
+                  </label>
+                  <div className="relative">
+                    <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="password"
+                      value={confirmPassword}
+                      onChange={(e) => setConfirmPassword(e.target.value)}
+                      placeholder="Nhập lại mật khẩu mới"
+                      className="w-full pl-9 pr-3.5 py-2 text-sm bg-white border border-slate-300 rounded-[3px] outline-none focus:border-blue-600 focus:ring-1 focus:ring-blue-100"
+                    />
+                  </div>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-[3px] bg-blue-700 hover:bg-blue-800 disabled:opacity-60 text-white text-sm font-semibold transition-colors cursor-pointer"
+                >
+                  {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
+                  {submitting ? 'Đang xử lý...' : 'Xác nhận đổi mật khẩu & mở khóa'}
+                </button>
+
+                <div className="flex items-center justify-between pt-1 text-xs">
                   <button
                     type="button"
-                    onClick={() => setShowPassword((prev) => !prev)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
-                    aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                    disabled={submitting}
+                    onClick={handleSendOtp}
+                    className="text-blue-700 hover:underline cursor-pointer disabled:opacity-50"
                   >
-                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    Gửi lại mã OTP
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setViewMode('login');
+                      setErrorMsg('');
+                    }}
+                    className="inline-flex items-center gap-1 text-slate-600 hover:text-slate-900 cursor-pointer"
+                  >
+                    <ArrowLeft className="w-3.5 h-3.5" />
+                    Quay lại đăng nhập
                   </button>
                 </div>
-              </div>
-
-              <button
-                type="submit"
-                disabled={submitting}
-                className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-[3px] bg-blue-700 hover:bg-blue-800 disabled:opacity-60 text-white text-sm font-semibold transition-colors cursor-pointer"
-              >
-                {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
-                {submitting ? 'Đang đăng nhập...' : 'Đăng nhập'}
-              </button>
-            </form>
+              </form>
+            )}
 
             <div className="mt-4 pt-3 border-t border-slate-100 text-center">
               <button

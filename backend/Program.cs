@@ -7,6 +7,7 @@ using backend.Services.AuditLogs;
 using backend.Services.Categories;
 using backend.Services.Dashboard;
 using backend.Services.Departments;
+using backend.Services.Email;
 using backend.Services.Employee;
 using backend.Services.Locations;
 using backend.Services.Maintenance;
@@ -87,6 +88,7 @@ builder.Services.AddAuthorization(o =>
 });
 
 builder.Services.AddScoped<IPermissionCacheService, PermissionCacheService>();
+builder.Services.AddScoped<IEmailService, SmtpEmailService>();
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<ITokenServices, TokenServices>();
 builder.Services.AddScoped<IDepartmentService, DepartmentService>();

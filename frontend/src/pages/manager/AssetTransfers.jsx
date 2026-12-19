@@ -11,6 +11,7 @@ import { PageHeader } from '../../components/common/PageHeader';
 import { DataTable } from '../../components/tables/DataTable';
 import { Modal } from '../../components/common/Modal';
 import { FormField } from '../../components/forms/FormField';
+import { SearchableSelect } from '../../components/forms/SearchableSelect';
 import { inputClassName } from '../../components/forms/formStyles';
 import { formatDateVN } from '../../utils/formatters';
 
@@ -110,14 +111,10 @@ export default function ManagerAssetTransfers() {
   }, [isApiSession, apiTransfers, transfers, search, assetMap]);
 
   const openModal = () => {
-    const first = transferableAssets[0];
     setForm({
-      assetId: first?.id || '',
-      toLocationId:
-        locationsList.find((l) => String(l.id) !== String(first?.locationId))?.id ||
-        locationsList[0]?.id ||
-        '',
-      toDepartmentId: first?.departmentId || '',
+      assetId: '',
+      toLocationId: '',
+      toDepartmentId: '',
       reason: '',
     });
     setModalOpen(true);
@@ -282,17 +279,18 @@ export default function ManagerAssetTransfers() {
       >
         <form id="transfer-form" onSubmit={handleSubmit} className="space-y-4">
           <FormField label="Chọn thiết bị cần điều chuyển" required>
-            <select
+            <SearchableSelect
               value={form.assetId}
-              onChange={(e) => setForm({ ...form, assetId: e.target.value })}
-              className={inputClassName()}
-            >
-              {transferableAssets.map((a) => (
-                <option key={a.id} value={a.id}>
-                  {a.code} — {a.name}
-                </option>
-              ))}
-            </select>
+              onChange={(val) => setForm({ ...form, assetId: val })}
+              placeholder="Nhập mã hoặc tên thiết bị để tìm..."
+              emptyMessage="Không có thiết bị khả dụng để điều chuyển"
+              options={transferableAssets.map((a) => ({
+                value: a.id,
+                label: `${a.code} — ${a.name}`,
+                sublabel: [a.brand, a.model, a.serialNumber].filter(Boolean).join(' • '),
+                keywords: `${a.code} ${a.name} ${a.brand || ''} ${a.model || ''} ${a.serialNumber || ''}`,
+              }))}
+            />
           </FormField>
 
           {selectedAsset && (
@@ -306,32 +304,32 @@ export default function ManagerAssetTransfers() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <FormField label="Vị trí mới" required>
-              <select
+              <SearchableSelect
                 value={form.toLocationId}
-                onChange={(e) => setForm({ ...form, toLocationId: e.target.value })}
-                className={inputClassName()}
-              >
-                {locationsList.map((l) => (
-                  <option key={l.id} value={l.id}>
-                    {l.name}
-                  </option>
-                ))}
-              </select>
+                onChange={(val) => setForm({ ...form, toLocationId: val })}
+                placeholder="Chọn hoặc nhập mã / tên vị trí mới..."
+                emptyMessage="Chưa có dữ liệu vị trí"
+                options={locationsList.map((l) => ({
+                  value: l.id,
+                  label: l.code ? `${l.code} — ${l.name}` : l.name,
+                  sublabel: l.areaType || '',
+                  keywords: `${l.code || ''} ${l.name || ''} ${l.areaType || ''}`,
+                }))}
+              />
             </FormField>
 
             <FormField label="Phòng ban tiếp nhận">
-              <select
+              <SearchableSelect
                 value={form.toDepartmentId}
-                onChange={(e) => setForm({ ...form, toDepartmentId: e.target.value })}
-                className={inputClassName()}
-              >
-                <option value="">Kho trung tâm (Không gắn phòng ban)</option>
-                {departmentsList.map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {d.name}
-                  </option>
-                ))}
-              </select>
+                onChange={(val) => setForm({ ...form, toDepartmentId: val })}
+                placeholder="Để trống nếu chuyển về Kho trung tâm..."
+                emptyMessage="Chưa có dữ liệu phòng ban"
+                options={departmentsList.map((d) => ({
+                  value: d.id,
+                  label: d.code ? `${d.code} — ${d.name}` : d.name,
+                  keywords: `${d.code || ''} ${d.name || ''}`,
+                }))}
+              />
             </FormField>
           </div>
 

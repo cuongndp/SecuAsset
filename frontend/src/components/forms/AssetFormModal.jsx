@@ -5,25 +5,26 @@ import { useToast } from '../../hooks/useToast';
 import { uploadAttachmentApi } from '../../services/attachmentService';
 import { Modal } from '../common/Modal';
 import { FormField } from './FormField';
+import { SearchableSelect } from './SearchableSelect';
 import { inputClassName } from './formStyles';
 import { getTodayISO } from '../../utils/formatters';
 import { getAssetImageByCategory } from '../../assets/images/assetImages';
 
-function buildInitialForm(initialAsset, categories, locations) {
+function buildInitialForm(initialAsset) {
   if (initialAsset) {
     const rawImg = initialAsset.imageUrl || initialAsset.image || '';
     const customImg = rawImg && !rawImg.startsWith('data:') ? rawImg : '';
     return {
       code: initialAsset.code || '',
       name: initialAsset.name || '',
-      categoryId: initialAsset.categoryId ?? categories[0]?.id ?? '',
+      categoryId: initialAsset.categoryId ? String(initialAsset.categoryId) : '',
       brand: initialAsset.brand || '',
       model: initialAsset.model || '',
       serialNumber: initialAsset.serialNumber || '',
       purchaseDate: initialAsset.purchaseDate || getTodayISO(),
       value: String(initialAsset.value ?? ''),
       warrantyExpiry: initialAsset.warrantyExpiry || '',
-      locationId: initialAsset.locationId ?? locations[0]?.id ?? '',
+      locationId: initialAsset.locationId ? String(initialAsset.locationId) : '',
       status: initialAsset.status || 'IN_STOCK',
       description: initialAsset.description || '',
       image: customImg,
@@ -32,14 +33,14 @@ function buildInitialForm(initialAsset, categories, locations) {
   return {
     code: `SEC-${new Date().getFullYear()}-${Math.floor(100 + Math.random() * 899)}`,
     name: '',
-    categoryId: categories[0]?.id ?? '',
+    categoryId: '',
     brand: '',
     model: '',
     serialNumber: '',
     purchaseDate: getTodayISO(),
     value: '',
     warrantyExpiry: '',
-    locationId: locations.find((l) => l.areaType === 'Kho lưu trữ')?.id ?? locations[0]?.id ?? '',
+    locationId: '',
     status: 'IN_STOCK',
     description: '',
     image: '',
@@ -58,7 +59,7 @@ export function AssetFormModal({
 }) {
   const { isApiSession } = useAuth();
   const { toast } = useToast();
-  const [form, setForm] = useState(() => buildInitialForm(initialAsset, categories, locations));
+  const [form, setForm] = useState(() => buildInitialForm(initialAsset));
   const [errors, setErrors] = useState({});
   const [uploadingImage, setUploadingImage] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -244,31 +245,34 @@ export function AssetFormModal({
           </FormField>
 
           <FormField label="Danh mục thiết bị" required error={errors.categoryId}>
-            <select
+            <SearchableSelect
               value={form.categoryId}
-              onChange={(e) => handleChange('categoryId', e.target.value)}
-              className={inputClassName(Boolean(errors.categoryId))}
-            >
-              {categories.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
+              onChange={(val) => handleChange('categoryId', val)}
+              hasError={Boolean(errors.categoryId)}
+              placeholder="Chọn hoặc nhập mã / tên danh mục..."
+              emptyMessage="Chưa có danh mục thiết bị"
+              options={categories.map((c) => ({
+                value: c.id,
+                label: c.code ? `${c.code} — ${c.name}` : c.name,
+                keywords: `${c.code || ''} ${c.name || ''}`,
+              }))}
+            />
           </FormField>
 
           <FormField label="Vị trí lưu trữ / lắp đặt" required error={errors.locationId}>
-            <select
+            <SearchableSelect
               value={form.locationId}
-              onChange={(e) => handleChange('locationId', e.target.value)}
-              className={inputClassName(Boolean(errors.locationId))}
-            >
-              {locations.map((l) => (
-                <option key={l.id} value={l.id}>
-                  {l.name}
-                </option>
-              ))}
-            </select>
+              onChange={(val) => handleChange('locationId', val)}
+              hasError={Boolean(errors.locationId)}
+              placeholder="Chọn hoặc nhập mã / tên vị trí..."
+              emptyMessage="Chưa có vị trí lưu trữ"
+              options={locations.map((l) => ({
+                value: l.id,
+                label: l.code ? `${l.code} — ${l.name}` : l.name,
+                sublabel: [l.areaType, l.building, l.floor, l.room].filter(Boolean).join(' • '),
+                keywords: `${l.code || ''} ${l.name || ''} ${l.areaType || ''} ${l.room || ''}`,
+              }))}
+            />
           </FormField>
 
           <FormField label="Thương hiệu" required error={errors.brand}>

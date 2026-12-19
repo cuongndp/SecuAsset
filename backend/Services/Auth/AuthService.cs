@@ -2,13 +2,16 @@
 using backend.Dtos.Auth;
 using backend.Dtos.Common;
 using backend.Services.AuditLogs;
+using backend.Services.Email;
 using Microsoft.EntityFrameworkCore;
 using SecuAsset.Api.Data;
 using SecuAsset.Api.Models;
 using SecuAsset.backend.Services.Token;
 using StackExchange.Redis;
 using System.IdentityModel.Tokens.Jwt;
+using System.Net;
 using System.Security.Claims;
+using System.Security.Cryptography;
 using System.Text.Json;
 
 namespace SecuAsset.backend.Services.Auth;
@@ -23,6 +26,7 @@ public class AuthService : IAuthService
     private readonly IConnectionMultiplexer _redis;
     private readonly IPermissionCacheService _permCache;
     private readonly IAuditLogService _audit;
+    private readonly IEmailService _email;
     private readonly ILogger<AuthService> _logger;
 
     public AuthService(AppDbContext context,
@@ -30,6 +34,7 @@ public class AuthService : IAuthService
                        IConnectionMultiplexer redis,
                        IPermissionCacheService permCache,
                        IAuditLogService audit,
+                       IEmailService email,
                        ILogger<AuthService> logger)
     {
         _context = context;
@@ -37,6 +42,7 @@ public class AuthService : IAuthService
         _redis = redis;
         _permCache = permCache;
         _audit = audit;
+        _email = email;
         _logger = logger;
     }
 
@@ -327,6 +333,241 @@ public class AuthService : IAuthService
         }
 
         return ApiResponse<object>.Ok(null, "Đổi mật khẩu thành công");
+    }
+
+    public async Task<ApiResponse<object>> ForgotPasswordAsync(
+        ForgotPasswordRequest request,
+        string? ip,
+        CancellationToken ct = default)
+    {
+        var identifier = request.Identifier.Trim();
+        var user = await _context.Users
+            .Include(u => u.Role)
+            .FirstOrDefaultAsync(u => !u.IsDeleted && (u.Username == identifier || u.Email == identifier), ct);
+
+        if (user is null)
+        {
+            return ApiResponse<object>.Ok(
+                null,
+                "Nếu tài khoản tồn tại và có email hợp lệ, mã OTP 6 chữ số đã được gửi.");
+        }
+
+        if (!user.IsActive)
+            return ApiResponse<object>.Fail("Tài khoản đã bị quản trị viên khóa, không thể tự khôi phục qua OTP.", "ACCOUNT_LOCKED");
+
+        if (string.IsNullOrWhiteSpace(user.Email))
+            return ApiResponse<object>.Fail("Tài khoản chưa được cập nhật email nhận OTP. Vui lòng liên hệ quản trị viên.", "MISSING_EMAIL");
+
+        var db = _redis.GetDatabase();
+        var cooldownKey = $"auth:otp:cooldown:{user.UserId}";
+        var otpKey = $"auth:otp:reset:{user.UserId}";
+
+        try
+        {
+            if (await db.KeyExistsAsync(cooldownKey))
+                return ApiResponse<object>.Fail("Vui lòng chờ 60 giây trước khi yêu cầu gửi lại mã OTP.", "OTP_COOLDOWN");
+        }
+        catch (RedisConnectionException)
+        {
+            return ApiResponse<object>.Fail("Dịch vụ Redis tạm thời không khả dụng. Vui lòng thử lại sau.", "REDIS_UNAVAILABLE");
+        }
+
+        var otp = RandomNumberGenerator.GetInt32(100000, 1_000_000).ToString();
+        var payload = JsonSerializer.Serialize(new ResetOtpState
+        {
+            Hash = _tokens.HashToken(otp),
+            Attempts = 0,
+        });
+
+        try
+        {
+            await db.StringSetAsync(otpKey, payload, TimeSpan.FromMinutes(5));
+            await db.StringSetAsync(cooldownKey, "1", TimeSpan.FromSeconds(60));
+        }
+        catch (RedisConnectionException)
+        {
+            return ApiResponse<object>.Fail("Không thể lưu mã OTP vào Redis. Vui lòng thử lại sau.", "REDIS_UNAVAILABLE");
+        }
+
+        var safeName = WebUtility.HtmlEncode(user.FullName);
+        var htmlBody = $"""
+            <div style="font-family:Segoe UI,Arial,sans-serif;max-width:520px;margin:0 auto;padding:24px;border:1px solid #e2e8f0;border-radius:6px;background:#ffffff">
+              <h2 style="margin:0 0 12px;color:#0b1f3a;font-size:18px">Khôi phục mật khẩu &amp; mở khóa tài khoản SecuAM</h2>
+              <p style="margin:0 0 12px;color:#334155;font-size:14px">Xin chào <strong>{safeName}</strong>,</p>
+              <p style="margin:0 0 16px;color:#334155;font-size:14px">Mã xác thực OTP để đặt lại mật khẩu và mở khóa tài khoản của bạn là:</p>
+              <div style="font-size:28px;font-weight:700;letter-spacing:6px;color:#1d4ed8;background:#eff6ff;border:1px solid #bfdbfe;padding:14px 20px;text-align:center;border-radius:4px;margin-bottom:16px">{otp}</div>
+              <p style="margin:0 0 8px;color:#475569;font-size:13px">Mã có hiệu lực trong <strong>5 phút</strong> và chỉ dùng 1 lần.</p>
+              <p style="margin:0;color:#64748b;font-size:12px">Nếu bạn không yêu cầu thao tác này, vui lòng bỏ qua email này.</p>
+            </div>
+            """;
+
+        try
+        {
+            await _email.SendAsync(user.Email, "[SecuAM] Mã OTP đặt lại mật khẩu", htmlBody, ct);
+        }
+        catch
+        {
+            try
+            {
+                await db.KeyDeleteAsync(otpKey);
+                await db.KeyDeleteAsync(cooldownKey);
+            }
+            catch { /* ignore cleanup error */ }
+
+            return ApiResponse<object>.Fail(
+                "Không thể gửi email OTP lúc này. Hãy kiểm tra lại cấu hình SMTP.",
+                "EMAIL_SEND_FAILED");
+        }
+
+        await _audit.LogAsync(
+            "REQUEST_PASSWORD_RESET_OTP",
+            "Xác thực hệ thống",
+            $"Gửi OTP khôi phục mật khẩu tới {MaskEmail(user.Email)} ({user.Username})",
+            "Users",
+            user.UserId.ToString(),
+            actorUserId: user.UserId,
+            actorEmail: user.Email,
+            actorName: user.FullName,
+            roleCode: user.Role?.RoleCode,
+            ipAddress: ip,
+            ct: ct);
+
+        var masked = MaskEmail(user.Email);
+        return ApiResponse<object>.Ok(
+            new { maskedEmail = masked },
+            $"Đã gửi mã OTP gồm 6 chữ số tới {masked} (hiệu lực 5 phút).");
+    }
+
+    public async Task<ApiResponse<object>> ResetPasswordWithOtpAsync(
+        ResetPasswordWithOtpRequest request,
+        string? ip,
+        CancellationToken ct = default)
+    {
+        var identifier = request.Identifier.Trim();
+        var otp = request.Otp.Trim();
+
+        var user = await _context.Users
+            .Include(u => u.Role)
+            .FirstOrDefaultAsync(u => !u.IsDeleted && (u.Username == identifier || u.Email == identifier), ct);
+
+        if (user is null || !user.IsActive)
+            return ApiResponse<object>.Fail("Tài khoản không tồn tại hoặc đã bị quản trị viên khóa.", "ACCOUNT_INVALID");
+
+        var db = _redis.GetDatabase();
+        var otpKey = $"auth:otp:reset:{user.UserId}";
+        var cooldownKey = $"auth:otp:cooldown:{user.UserId}";
+
+        RedisValue rawOtp;
+        TimeSpan? remainingTtl;
+        try
+        {
+            rawOtp = await db.StringGetAsync(otpKey);
+            remainingTtl = await db.KeyTimeToLiveAsync(otpKey);
+        }
+        catch (RedisConnectionException)
+        {
+            return ApiResponse<object>.Fail("Dịch vụ Redis tạm thời không khả dụng. Vui lòng thử lại sau.", "REDIS_UNAVAILABLE");
+        }
+
+        if (rawOtp.IsNullOrEmpty)
+            return ApiResponse<object>.Fail("Mã OTP đã hết hạn hoặc chưa được yêu cầu.", "OTP_EXPIRED");
+
+        var state = JsonSerializer.Deserialize<ResetOtpState>(rawOtp.ToString());
+        if (state is null)
+            return ApiResponse<object>.Fail("Dữ liệu OTP không hợp lệ. Vui lòng yêu cầu mã mới.", "OTP_INVALID");
+
+        if (state.Attempts >= MaxFailedAttempts)
+        {
+            await db.KeyDeleteAsync(otpKey);
+            return ApiResponse<object>.Fail("Bạn đã nhập sai OTP quá 5 lần. Vui lòng yêu cầu mã mới.", "OTP_LOCKED");
+        }
+
+        if (!string.Equals(_tokens.HashToken(otp), state.Hash, StringComparison.Ordinal))
+        {
+            state.Attempts++;
+            if (state.Attempts >= MaxFailedAttempts)
+            {
+                await db.KeyDeleteAsync(otpKey);
+                return ApiResponse<object>.Fail("Bạn đã nhập sai OTP quá 5 lần. Vui lòng yêu cầu mã mới.", "OTP_LOCKED");
+            }
+
+            await db.StringSetAsync(
+                otpKey,
+                JsonSerializer.Serialize(state),
+                remainingTtl is { TotalSeconds: > 1 } ? remainingTtl.Value : TimeSpan.FromMinutes(1));
+
+            return ApiResponse<object>.Fail(
+                $"Mã OTP không chính xác (còn {MaxFailedAttempts - state.Attempts} lần thử).",
+                "INVALID_OTP");
+        }
+
+        var now = DateTime.UtcNow;
+        var wasAutoLocked = user.FailedLoginCount >= MaxFailedAttempts;
+
+        user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(request.NewPassword);
+        user.FailedLoginCount = 0;
+        user.UpdatedAt = now;
+
+        var activeSessions = await _context.UserSessions
+            .Where(s => s.UserId == user.UserId && s.RevokedAt == null)
+            .ToListAsync(ct);
+
+        foreach (var s in activeSessions)
+        {
+            s.RevokedAt = now;
+            s.RevokedReason = "password_reset_otp";
+        }
+
+        await _context.SaveChangesAsync(ct);
+
+        try
+        {
+            await db.KeyDeleteAsync(otpKey);
+            await db.KeyDeleteAsync(cooldownKey);
+            foreach (var s in activeSessions)
+                await db.KeyDeleteAsync($"auth:session:{s.SessionId}");
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Không xoá được cache OTP/session trên Redis sau khi reset mật khẩu");
+        }
+
+        await _audit.LogAsync(
+            "RESET_PASSWORD_OTP",
+            "Xác thực hệ thống",
+            wasAutoLocked
+                ? $"Đặt lại mật khẩu và mở khóa tài khoản {user.Username} qua OTP Email"
+                : $"Đặt lại mật khẩu tài khoản {user.Username} qua OTP Email",
+            "Users",
+            user.UserId.ToString(),
+            actorUserId: user.UserId,
+            actorEmail: user.Email ?? user.Username,
+            actorName: user.FullName,
+            roleCode: user.Role?.RoleCode,
+            ipAddress: ip,
+            ct: ct);
+
+        return ApiResponse<object>.Ok(
+            null,
+            wasAutoLocked
+                ? "Đặt lại mật khẩu và mở khóa tài khoản thành công. Vui lòng đăng nhập lại."
+                : "Đặt lại mật khẩu thành công. Vui lòng đăng nhập lại.");
+    }
+
+    private sealed class ResetOtpState
+    {
+        public string Hash { get; set; } = string.Empty;
+        public int Attempts { get; set; }
+    }
+
+    private static string MaskEmail(string email)
+    {
+        var atIndex = email.IndexOf('@');
+        if (atIndex <= 1) return email;
+        var local = email[..atIndex];
+        var domain = email[atIndex..];
+        var visible = Math.Min(2, local.Length);
+        return $"{local[..visible]}***{domain}";
     }
 
     private async Task<LoginResponse> IssueAuthResponseAsync(
