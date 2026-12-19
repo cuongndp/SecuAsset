@@ -11,6 +11,7 @@ import { DataTable } from '../../components/tables/DataTable';
 import { Badge } from '../../components/common/Badge';
 import { Modal } from '../../components/common/Modal';
 import { FormField } from '../../components/forms/FormField';
+import { SearchableSelect } from '../../components/forms/SearchableSelect';
 import { inputClassName } from '../../components/forms/formStyles';
 import {
   ASSET_STATUS_META,
@@ -109,9 +110,7 @@ export default function ManagerAssetReturns() {
   const openReturnModal = (asset) => {
     setReturnTarget(asset);
     setConditionAfterReturn('IN_STOCK');
-    setLocationId(
-      locationsList.find((l) => l.areaType === 'Kho lưu trữ')?.id || locationsList[0]?.id || ''
-    );
+    setLocationId('');
     setReason(
       asset.handoverStatus === 'PENDING_RETURN'
         ? 'Thu hồi theo đề nghị trả thiết bị từ nhân viên'
@@ -344,17 +343,18 @@ export default function ManagerAssetReturns() {
           </FormField>
 
           <FormField label="Vị trí lưu kho sau thu hồi">
-            <select
+            <SearchableSelect
               value={locationId}
-              onChange={(e) => setLocationId(e.target.value)}
-              className={inputClassName()}
-            >
-              {locationsList.map((l) => (
-                <option key={l.id} value={l.id}>
-                  {l.name}
-                </option>
-              ))}
-            </select>
+              onChange={(val) => setLocationId(val)}
+              placeholder="Chọn hoặc nhập mã / tên vị trí kho..."
+              emptyMessage="Chưa có dữ liệu vị trí"
+              options={locationsList.map((l) => ({
+                value: l.id,
+                label: l.code ? `${l.code} — ${l.name}` : l.name,
+                sublabel: l.areaType || '',
+                keywords: `${l.code || ''} ${l.name || ''} ${l.areaType || ''}`,
+              }))}
+            />
           </FormField>
 
           <FormField label="Lý do thu hồi" required>

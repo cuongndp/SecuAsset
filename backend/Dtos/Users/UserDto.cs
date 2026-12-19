@@ -13,7 +13,8 @@ public class UserDto
     public string RoleName { get; set; } = string.Empty;    
     public int? DepartmentId { get; set; }
     public string? DepartmentName { get; set; }             
-    public string Status { get; set; } = "ACTIVE";          
+    public string Status { get; set; } = "ACTIVE";
+    public int FailedLoginCount { get; set; }
     public DateTime? LastLoginAt { get; set; }
     public DateTime CreatedAt { get; set; }
 }

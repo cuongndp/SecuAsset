@@ -42,9 +42,9 @@ namespace backend.Services.Users
                 q = q.Where(u => u.Role.RoleCode == roleCode);
             }
             if (string.Equals(query.Status, "ACTIVE", StringComparison.OrdinalIgnoreCase))
-                q = q.Where(u => u.IsActive);
+                q = q.Where(u => u.IsActive && u.FailedLoginCount < 5);
             else if (string.Equals(query.Status, "LOCKED", StringComparison.OrdinalIgnoreCase))
-                q = q.Where(u => !u.IsActive);
+                q = q.Where(u => !u.IsActive || u.FailedLoginCount >= 5);
 
             if (query.DepartmentId.HasValue)
                 q = q.Where(u => u.DepartmentId == query.DepartmentId.Value);
@@ -65,6 +65,7 @@ namespace backend.Services.Users
                     DepartmentId = u.DepartmentId,
                     DepartmentName = u.Department != null ? u.Department.DepartmentName : null,
                     Status = u.IsActive ? "ACTIVE" : "LOCKED",
+                    FailedLoginCount = u.FailedLoginCount,
                     LastLoginAt = u.LastLoginAt,
                     CreatedAt = u.CreatedAt
                 })
@@ -93,6 +94,7 @@ namespace backend.Services.Users
                     DepartmentId = u.DepartmentId,
                     DepartmentName = u.Department != null ? u.Department.DepartmentName : null,
                     Status = u.IsActive ? "ACTIVE" : "LOCKED",
+                    FailedLoginCount = u.FailedLoginCount,
                     LastLoginAt = u.LastLoginAt,
                     CreatedAt = u.CreatedAt
                 })
@@ -267,6 +269,7 @@ namespace backend.Services.Users
                 DepartmentId = entity.DepartmentId,
                 DepartmentName = dept?.DepartmentName,
                 Status = entity.IsActive ? "ACTIVE" : "LOCKED",
+                FailedLoginCount = entity.FailedLoginCount,
                 LastLoginAt = entity.LastLoginAt,
                 CreatedAt = entity.CreatedAt
             };
@@ -351,6 +354,7 @@ namespace backend.Services.Users
                 DepartmentId = entity.DepartmentId,
                 DepartmentName = entity.Department?.DepartmentName,
                 Status = entity.IsActive ? "ACTIVE" : "LOCKED",
+                FailedLoginCount = entity.FailedLoginCount,
                 LastLoginAt = entity.LastLoginAt,
                 CreatedAt = entity.CreatedAt
             };

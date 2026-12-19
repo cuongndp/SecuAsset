@@ -51,6 +51,7 @@ function mapUser(u) {
     departmentId: u.departmentId ?? null,
     departmentName: u.departmentName || '',
     status: u.status || 'ACTIVE',
+    failedLoginCount: u.failedLoginCount ?? 0,
     lastLoginAt: u.lastLoginAt || null,
     lastLogin: formatLastLogin(u.lastLoginAt),
     createdAt: u.createdAt || null,

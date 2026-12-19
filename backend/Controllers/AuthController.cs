@@ -114,6 +114,34 @@ namespace backend.Controllers
             return Ok(res);
         }
 
+        [AllowAnonymous]
+        [HttpPost("forgot-password")]
+        public async Task<IActionResult> ForgotPassword([FromBody] ForgotPasswordRequest request, CancellationToken ct)
+        {
+            var ip = HttpContext.Connection.RemoteIpAddress?.ToString();
+            var res = await _authService.ForgotPasswordAsync(request, ip, ct);
+            if (!res.Success)
+            {
+                if (res.Code == "OTP_COOLDOWN") return StatusCode(StatusCodes.Status429TooManyRequests, res);
+                return BadRequest(res);
+            }
+
+            return Ok(res);
+        }
+
+        [AllowAnonymous]
+        [HttpPost("reset-password")]
+        public async Task<IActionResult> ResetPassword([FromBody] ResetPasswordWithOtpRequest request, CancellationToken ct)
+        {
+            var ip = HttpContext.Connection.RemoteIpAddress?.ToString();
+            var res = await _authService.ResetPasswordWithOtpAsync(request, ip, ct);
+            if (!res.Success)
+                return BadRequest(res);
+
+            Response.Cookies.Delete(CookieName, new CookieOptions { Path = CookiePath });
+            return Ok(res);
+        }
+
         private bool TryGetCurrentUserId(out int userId) =>
             int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out userId);
 

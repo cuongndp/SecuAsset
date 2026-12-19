@@ -14,6 +14,7 @@ import { Badge } from '../../components/common/Badge';
 import { Modal } from '../../components/common/Modal';
 import { LoadingState } from '../../components/common/LoadingState';
 import { FormField } from '../../components/forms/FormField';
+import { SearchableSelect } from '../../components/forms/SearchableSelect';
 import { inputClassName } from '../../components/forms/formStyles';
 import { PRIORITY_META, REQUEST_STATUS_META } from '../../utils/formatters';
 
@@ -96,7 +97,7 @@ export default function EmployeeMaintenanceRequests() {
 
   const openCreateModal = () => {
     setForm({
-      assetId: myAssets[0]?.id ? String(myAssets[0].id) : '',
+      assetId: '',
       requestType: 'MAINTENANCE',
       issueType: 'Bảo dưỡng định kỳ / Vệ sinh thiết bị',
       priority: 'MEDIUM',
@@ -310,17 +311,18 @@ export default function EmployeeMaintenanceRequests() {
       >
         <form id="emp-mnt-form" onSubmit={handleSubmit} className="space-y-4">
           <FormField label="Thiết bị được cấp" required>
-            <select
+            <SearchableSelect
               value={form.assetId}
-              onChange={(e) => setForm({ ...form, assetId: e.target.value })}
-              className={inputClassName()}
-            >
-              {myAssets.map((a) => (
-                <option key={a.id} value={a.id}>
-                  {a.code} — {a.name}
-                </option>
-              ))}
-            </select>
+              onChange={(val) => setForm({ ...form, assetId: val })}
+              placeholder="Nhập mã hoặc tên thiết bị được cấp..."
+              emptyMessage="Bạn chưa có thiết bị được cấp"
+              options={myAssets.map((a) => ({
+                value: a.id,
+                label: `${a.code} — ${a.name}`,
+                sublabel: [a.brand, a.model, a.serialNumber].filter(Boolean).join(' • '),
+                keywords: `${a.code} ${a.name} ${a.brand || ''} ${a.model || ''} ${a.serialNumber || ''}`,
+              }))}
+            />
           </FormField>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

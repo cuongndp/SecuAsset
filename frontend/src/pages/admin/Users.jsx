@@ -18,6 +18,7 @@ import { Badge } from '../../components/common/Badge';
 import { Modal } from '../../components/common/Modal';
 import { ConfirmDialog } from '../../components/common/ConfirmDialog';
 import { FormField } from '../../components/forms/FormField';
+import { SearchableSelect } from '../../components/forms/SearchableSelect';
 import { inputClassName } from '../../components/forms/formStyles';
 import { ROLE_META, USER_STATUS_META } from '../../utils/formatters';
 
@@ -124,7 +125,7 @@ export default function AdminUsers() {
     setForm({
       ...EMPTY_FORM,
       employeeCode: `SEC-${String(baseCount + 1).padStart(3, '0')}`,
-      departmentId: effectiveDepartments[0]?.id ? String(effectiveDepartments[0].id) : '',
+      departmentId: '',
     });
     setErrors({});
     setModalOpen(true);
@@ -140,11 +141,7 @@ export default function AdminUsers() {
       password: u.password || '',
       confirmPassword: u.password || '',
       role: u.role || 'EMPLOYEE',
-      departmentId: u.departmentId
-        ? String(u.departmentId)
-        : effectiveDepartments[0]?.id
-          ? String(effectiveDepartments[0].id)
-          : '',
+      departmentId: u.departmentId ? String(u.departmentId) : '',
       phone: u.phone || '',
       position: u.position || '',
       status: u.status || 'ACTIVE',
@@ -284,7 +281,8 @@ export default function AdminUsers() {
     }
 
     if (isApiSession) {
-      const nextStatus = user.status === 'ACTIVE' ? 'LOCKED' : 'ACTIVE';
+      const isLockedState = user.status === 'LOCKED' || (user.failedLoginCount ?? 0) >= 5;
+      const nextStatus = isLockedState ? 'ACTIVE' : 'LOCKED';
       try {
         const res = await updateUserStatusApi(user.id, nextStatus);
         toast.success(
@@ -371,6 +369,13 @@ export default function AdminUsers() {
       label: 'Trạng thái',
       sortable: true,
       render: (row) => {
+        if (row.status === 'ACTIVE' && (row.failedLoginCount ?? 0) >= 5) {
+          return (
+            <Badge tone="amber" dot>
+              Khóa (sai MK 5 lần)
+            </Badge>
+          );
+        }
         const meta = USER_STATUS_META[row.status] || USER_STATUS_META.ACTIVE;
         return (
           <Badge tone={meta.tone} dot>
@@ -388,44 +393,47 @@ export default function AdminUsers() {
       key: 'actions',
       label: 'Thao tác',
       align: 'right',
-      render: (row) => (
-        <div className="inline-flex items-center justify-end gap-1">
-          <button
-            type="button"
-            onClick={() => openEditModal(row)}
-            className="p-1.5 rounded-sm text-slate-600 hover:text-blue-700 hover:bg-blue-50 cursor-pointer"
-            title="Chỉnh sửa"
-          >
-            <Pencil className="w-4 h-4" />
-          </button>
-          <button
-            type="button"
-            onClick={() => handleToggleLock(row)}
-            className={`p-1.5 rounded-sm cursor-pointer ${
-              row.status === 'ACTIVE'
-                ? 'text-amber-600 hover:bg-amber-50'
-                : 'text-emerald-600 hover:bg-emerald-50'
-            }`}
-            title={row.status === 'ACTIVE' ? 'Khóa tài khoản' : 'Mở khóa tài khoản'}
-          >
-            {row.status === 'ACTIVE' ? <Lock className="w-4 h-4" /> : <Unlock className="w-4 h-4" />}
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              if (row.id === currentNumericUserId) {
-                toast.warning('Không thể xóa tài khoản đang đăng nhập.');
-                return;
-              }
-              setDeleteTarget(row);
-            }}
-            className="p-1.5 rounded-sm text-slate-500 hover:text-red-600 hover:bg-red-50 cursor-pointer"
-            title="Xóa tài khoản"
-          >
-            <Trash2 className="w-4 h-4" />
-          </button>
-        </div>
-      ),
+      render: (row) => {
+        const isLockedState = row.status === 'LOCKED' || (row.failedLoginCount ?? 0) >= 5;
+        return (
+          <div className="inline-flex items-center justify-end gap-1">
+            <button
+              type="button"
+              onClick={() => openEditModal(row)}
+              className="p-1.5 rounded-sm text-slate-600 hover:text-blue-700 hover:bg-blue-50 cursor-pointer"
+              title="Chỉnh sửa"
+            >
+              <Pencil className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => handleToggleLock(row)}
+              className={`p-1.5 rounded-sm cursor-pointer ${
+                !isLockedState
+                  ? 'text-amber-600 hover:bg-amber-50'
+                  : 'text-emerald-600 hover:bg-emerald-50'
+              }`}
+              title={!isLockedState ? 'Khóa tài khoản' : 'Mở khóa tài khoản'}
+            >
+              {!isLockedState ? <Lock className="w-4 h-4" /> : <Unlock className="w-4 h-4" />}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                if (row.id === currentNumericUserId) {
+                  toast.warning('Không thể xóa tài khoản đang đăng nhập.');
+                  return;
+                }
+                setDeleteTarget(row);
+              }}
+              className="p-1.5 rounded-sm text-slate-500 hover:text-red-600 hover:bg-red-50 cursor-pointer"
+              title="Xóa tài khoản"
+            >
+              <Trash2 className="w-4 h-4" />
+            </button>
+          </div>
+        );
+      },
     },
   ];
 
@@ -599,21 +607,21 @@ export default function AdminUsers() {
           </FormField>
 
           <FormField label="Phòng ban trực thuộc" required={effectiveDepartments.length > 0} error={errors.departmentId}>
-            <select
+            <SearchableSelect
               value={form.departmentId}
-              onChange={(e) => setForm({ ...form, departmentId: e.target.value })}
-              className={inputClassName(Boolean(errors.departmentId))}
-            >
-              {effectiveDepartments.length === 0 ? (
-                <option value="">Chưa có phòng ban (tùy chọn)</option>
-              ) : (
-                effectiveDepartments.map((d) => (
-                  <option key={d.id} value={String(d.id)}>
-                    {d.name}
-                  </option>
-                ))
-              )}
-            </select>
+              onChange={(val) => {
+                setForm({ ...form, departmentId: val });
+                if (errors.departmentId) setErrors((prev) => ({ ...prev, departmentId: '' }));
+              }}
+              hasError={Boolean(errors.departmentId)}
+              placeholder="Chọn hoặc nhập tên phòng ban..."
+              emptyMessage="Chưa có phòng ban (tùy chọn)"
+              options={effectiveDepartments.map((d) => ({
+                value: String(d.id),
+                label: d.code ? `${d.code} — ${d.name}` : d.name,
+                keywords: `${d.code || ''} ${d.name || ''}`,
+              }))}
+            />
           </FormField>
 
           <FormField label="Chức vụ">

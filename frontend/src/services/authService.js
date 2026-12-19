@@ -210,3 +210,38 @@ export async function changePasswordApi({ currentPassword, newPassword, confirmP
   const json = await parseAuthApiJson(res, 'Không thể đổi mật khẩu.');
   return json.message;
 }
+
+export async function forgotPasswordApi(identifier) {
+  let res;
+  try {
+    res = await fetch(`${API_BASE}/forgot-password`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ identifier: identifier.trim() }),
+    });
+  } catch {
+    throw new Error('Không thể kết nối đến Backend API để gửi mã OTP.');
+  }
+  const json = await parseAuthApiJson(res, 'Không thể gửi mã OTP qua email.');
+  return { data: json.data, message: json.message };
+}
+
+export async function resetPasswordWithOtpApi({ identifier, otp, newPassword, confirmPassword }) {
+  let res;
+  try {
+    res = await fetch(`${API_BASE}/reset-password`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        identifier: identifier.trim(),
+        otp: otp.trim(),
+        newPassword,
+        confirmPassword,
+      }),
+    });
+  } catch {
+    throw new Error('Không thể kết nối đến Backend API để đặt lại mật khẩu.');
+  }
+  const json = await parseAuthApiJson(res, 'Không thể đặt lại mật khẩu.');
+  return json.message;
+}

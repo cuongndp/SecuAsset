@@ -12,6 +12,7 @@ import { DataTable } from '../../components/tables/DataTable';
 import { Badge } from '../../components/common/Badge';
 import { Modal } from '../../components/common/Modal';
 import { FormField } from '../../components/forms/FormField';
+import { SearchableSelect } from '../../components/forms/SearchableSelect';
 import { inputClassName } from '../../components/forms/formStyles';
 import { formatDateVN, getTodayISO, HANDOVER_STATUS_META } from '../../utils/formatters';
 
@@ -143,13 +144,11 @@ export default function ManagerAssetAssignments() {
   }, [isApiSession, apiAssignments, assignments, search, assetMap, userMap]);
 
   const openModal = () => {
-    const firstAsset = availableAssets[0];
-    const firstEmp = activeEmployees.find((u) => u.role === 'EMPLOYEE') || activeEmployees[0];
     setForm({
-      assetId: firstAsset?.id || '',
-      employeeId: firstEmp?.id || '',
-      departmentId: firstEmp?.departmentId || departmentsList[0]?.id || '',
-      locationId: locationsList.find((l) => l.areaType !== 'Kho lưu trữ')?.id || locationsList[0]?.id || '',
+      assetId: '',
+      employeeId: '',
+      departmentId: '',
+      locationId: '',
       assignedDate: getTodayISO(),
       note: '',
     });
@@ -162,7 +161,12 @@ export default function ManagerAssetAssignments() {
     setForm((prev) => ({
       ...prev,
       employeeId: empId,
-      departmentId: emp?.departmentId || prev.departmentId,
+      departmentId: empId ? emp?.departmentId || prev.departmentId : prev.departmentId,
+    }));
+    setErrors((prev) => ({
+      ...prev,
+      employeeId: '',
+      departmentId: empId && emp?.departmentId ? '' : prev.departmentId,
     }));
   };
 
@@ -341,64 +345,72 @@ export default function ManagerAssetAssignments() {
       >
         <form id="assign-form" onSubmit={handleSubmit} className="space-y-4">
           <FormField label="Chọn tài sản trong kho" required error={errors.assetId}>
-            <select
+            <SearchableSelect
               value={form.assetId}
-              onChange={(e) => setForm({ ...form, assetId: e.target.value })}
-              className={inputClassName(Boolean(errors.assetId))}
-            >
-              {availableAssets.length === 0 ? (
-                <option value="">Không có tài sản trống trong kho</option>
-              ) : (
-                availableAssets.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.code} — {a.name} ({a.brand || '—'})
-                  </option>
-                ))
-              )}
-            </select>
+              onChange={(val) => {
+                setForm({ ...form, assetId: val });
+                if (errors.assetId) setErrors((prev) => ({ ...prev, assetId: '' }));
+              }}
+              hasError={Boolean(errors.assetId)}
+              placeholder="Nhập mã hoặc tên thiết bị để tìm..."
+              emptyMessage="Không có tài sản trống trong kho"
+              options={availableAssets.map((a) => ({
+                value: a.id,
+                label: `${a.code} — ${a.name}`,
+                sublabel: [a.brand, a.model, a.serialNumber].filter(Boolean).join(' • '),
+                keywords: `${a.code} ${a.name} ${a.brand || ''} ${a.model || ''} ${a.serialNumber || ''}`,
+              }))}
+            />
           </FormField>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <FormField label="Nhân viên nhận tài sản" required error={errors.employeeId}>
-              <select
+              <SearchableSelect
                 value={form.employeeId}
-                onChange={(e) => handleEmployeeChange(e.target.value)}
-                className={inputClassName(Boolean(errors.employeeId))}
-              >
-                {activeEmployees.map((u) => (
-                  <option key={u.id} value={u.id}>
-                    {u.fullName} ({u.email})
-                  </option>
-                ))}
-              </select>
+                onChange={handleEmployeeChange}
+                hasError={Boolean(errors.employeeId)}
+                placeholder="Nhập mã NV, họ tên hoặc email..."
+                emptyMessage="Không có nhân viên đang hoạt động"
+                options={activeEmployees.map((u) => ({
+                  value: u.id,
+                  label: u.employeeCode ? `${u.employeeCode} — ${u.fullName}` : u.fullName,
+                  sublabel: u.email,
+                  keywords: `${u.employeeCode || ''} ${u.fullName || ''} ${u.email || ''}`,
+                }))}
+              />
             </FormField>
 
             <FormField label="Phòng ban sử dụng" required error={errors.departmentId}>
-              <select
+              <SearchableSelect
                 value={form.departmentId}
-                onChange={(e) => setForm({ ...form, departmentId: e.target.value })}
-                className={inputClassName(Boolean(errors.departmentId))}
-              >
-                {departmentsList.map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {d.name}
-                  </option>
-                ))}
-              </select>
+                onChange={(val) => {
+                  setForm({ ...form, departmentId: val });
+                  if (errors.departmentId) setErrors((prev) => ({ ...prev, departmentId: '' }));
+                }}
+                hasError={Boolean(errors.departmentId)}
+                placeholder="Chọn hoặc nhập tên phòng ban..."
+                emptyMessage="Chưa có dữ liệu phòng ban"
+                options={departmentsList.map((d) => ({
+                  value: d.id,
+                  label: d.code ? `${d.code} — ${d.name}` : d.name,
+                  keywords: `${d.code || ''} ${d.name || ''}`,
+                }))}
+              />
             </FormField>
 
             <FormField label="Vị trí đặt thiết bị mới">
-              <select
+              <SearchableSelect
                 value={form.locationId}
-                onChange={(e) => setForm({ ...form, locationId: e.target.value })}
-                className={inputClassName()}
-              >
-                {locationsList.map((l) => (
-                  <option key={l.id} value={l.id}>
-                    {l.name}
-                  </option>
-                ))}
-              </select>
+                onChange={(val) => setForm({ ...form, locationId: val })}
+                placeholder="Chọn hoặc nhập mã / tên vị trí..."
+                emptyMessage="Chưa có vị trí"
+                options={locationsList.map((l) => ({
+                  value: l.id,
+                  label: l.code ? `${l.code} — ${l.name}` : l.name,
+                  sublabel: l.areaType || '',
+                  keywords: `${l.code || ''} ${l.name || ''} ${l.areaType || ''}`,
+                }))}
+              />
             </FormField>
 
             <FormField label="Ngày cấp phát">

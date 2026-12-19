@@ -9,6 +9,7 @@ import { uploadAttachmentApi } from '../../services/attachmentService';
 import { createRepairRequestApi } from '../../services/repairRequestService';
 import { PageHeader } from '../../components/common/PageHeader';
 import { FormField } from '../../components/forms/FormField';
+import { SearchableSelect } from '../../components/forms/SearchableSelect';
 import { inputClassName } from '../../components/forms/formStyles';
 import { LoadingState } from '../../components/common/LoadingState';
 
@@ -70,11 +71,8 @@ export default function EmployeeReportDamage() {
 
   const effectiveAssetId = useMemo(() => {
     if (assetId && myAssets.some((a) => String(a.id) === String(assetId))) return String(assetId);
-    if (initialAssetParam && myAssets.some((a) => String(a.id) === String(initialAssetParam))) {
-      return String(initialAssetParam);
-    }
-    return myAssets[0]?.id ? String(myAssets[0].id) : '';
-  }, [assetId, myAssets, initialAssetParam]);
+    return '';
+  }, [assetId, myAssets]);
 
   const handleFileChange = (e) => {
     const file = e.target.files?.[0];
@@ -175,21 +173,18 @@ export default function EmployeeReportDamage() {
 
         <form onSubmit={handleSubmit} className="space-y-5">
           <FormField label="Chọn thiết bị gặp sự cố" required>
-            <select
+            <SearchableSelect
               value={effectiveAssetId}
-              onChange={(e) => setAssetId(e.target.value)}
-              className={inputClassName()}
-            >
-              {myAssets.length === 0 ? (
-                <option value="">Bạn chưa có thiết bị được cấp</option>
-              ) : (
-                myAssets.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.code} — {a.name}
-                  </option>
-                ))
-              )}
-            </select>
+              onChange={(val) => setAssetId(val)}
+              placeholder="Nhập mã hoặc tên thiết bị được cấp..."
+              emptyMessage="Bạn chưa có thiết bị được cấp"
+              options={myAssets.map((a) => ({
+                value: a.id,
+                label: `${a.code} — ${a.name}`,
+                sublabel: [a.brand, a.model, a.serialNumber].filter(Boolean).join(' • '),
+                keywords: `${a.code} ${a.name} ${a.brand || ''} ${a.model || ''} ${a.serialNumber || ''}`,
+              }))}
+            />
           </FormField>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
