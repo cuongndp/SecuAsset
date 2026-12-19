@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   AlertTriangle,
@@ -8,12 +8,16 @@ import {
   Clock,
   Package,
   PackageCheck,
+  RefreshCw,
 } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
 import { useData } from '../../hooks/useData';
+import { useToast } from '../../hooks/useToast';
+import { getEmployeeDashboardApi } from '../../services/employeeService';
 import { PageHeader } from '../../components/common/PageHeader';
 import { StatCard } from '../../components/dashboard/StatCard';
 import { Badge } from '../../components/common/Badge';
+import { LoadingState } from '../../components/common/LoadingState';
 import {
   ASSET_STATUS_META,
   formatDateVN,
@@ -21,36 +25,78 @@ import {
 } from '../../utils/formatters';
 
 export default function EmployeeDashboard() {
-  const { currentUser } = useAuth();
+  const { currentUser, isApiSession } = useAuth();
   const { assets, repairRequests, maintenanceSchedules, locations, notifications } = useData();
+  const { toast } = useToast();
 
-  const myAssets = useMemo(
-    () => assets.filter((a) => a.assignedUserId === currentUser?.id),
-    [assets, currentUser]
+  const [apiDashboard, setApiDashboard] = useState(null);
+  const [loading, setLoading] = useState(false);
+
+  const loadDashboard = useCallback(
+    async ({ force = false } = {}) => {
+      if (!isApiSession) return;
+      setLoading(true);
+      try {
+        const data = await getEmployeeDashboardApi({ force });
+        setApiDashboard(data);
+      } catch (err) {
+        toast.error(err.message || 'Không thể tải dữ liệu tổng quan cá nhân.');
+      } finally {
+        setLoading(false);
+      }
+    },
+    [isApiSession, toast]
   );
+
+  useEffect(() => {
+    if (!isApiSession) return undefined;
+    const timer = setTimeout(() => {
+      loadDashboard();
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [isApiSession, loadDashboard]);
+
+  const myAssets = useMemo(() => {
+    if (isApiSession) return apiDashboard?.recentAssets || [];
+    return assets.filter((a) => a.assignedUserId === currentUser?.id);
+  }, [isApiSession, apiDashboard, assets, currentUser]);
 
   const myRequests = useMemo(
-    () => repairRequests.filter((r) => r.requesterId === currentUser?.id),
-    [repairRequests, currentUser]
+    () => (isApiSession ? [] : repairRequests.filter((r) => r.requesterId === currentUser?.id)),
+    [isApiSession, repairRequests, currentUser]
   );
 
+  const totalAssetsCount = isApiSession ? apiDashboard?.totalMyAssets ?? 0 : myAssets.length;
   const inUseCount = useMemo(
-    () => myAssets.filter((a) => a.status === 'IN_USE').length,
-    [myAssets]
+    () => (isApiSession ? apiDashboard?.inUseCount ?? 0 : myAssets.filter((a) => a.status === 'IN_USE').length),
+    [isApiSession, apiDashboard, myAssets]
   );
   const processingReqCount = useMemo(
-    () => myRequests.filter((r) => ['PENDING', 'APPROVED', 'IN_PROGRESS'].includes(r.status)).length,
-    [myRequests]
+    () =>
+      isApiSession
+        ? apiDashboard?.processingRequestCount ?? 0
+        : myRequests.filter((r) => ['PENDING', 'APPROVED', 'IN_PROGRESS'].includes(r.status)).length,
+    [isApiSession, apiDashboard, myRequests]
   );
   const completedReqCount = useMemo(
-    () => myRequests.filter((r) => r.status === 'COMPLETED').length,
-    [myRequests]
+    () =>
+      isApiSession
+        ? apiDashboard?.completedRequestCount ?? 0
+        : myRequests.filter((r) => r.status === 'COMPLETED').length,
+    [isApiSession, apiDashboard, myRequests]
   );
 
   const locMap = useMemo(() => Object.fromEntries(locations.map((l) => [l.id, l.name])), [locations]);
 
   const myAlerts = useMemo(() => {
     const pendingHandover = myAssets.filter((a) => a.handoverStatus === 'PENDING_CONFIRM');
+    if (isApiSession) {
+      return {
+        pendingHandover,
+        upcomingMnt: apiDashboard?.upcomingMaintenances || [],
+        myNotifs: apiDashboard?.notifications || [],
+      };
+    }
     const myAssetIds = new Set(myAssets.map((a) => a.id));
     const upcomingMnt = maintenanceSchedules.filter(
       (m) => myAssetIds.has(m.assetId) && m.status !== 'COMPLETED'
@@ -61,26 +107,50 @@ export default function EmployeeDashboard() {
         (!n.targetUserId || n.targetUserId === currentUser?.id)
     );
     return { pendingHandover, upcomingMnt, myNotifs };
-  }, [myAssets, maintenanceSchedules, notifications, currentUser]);
+  }, [isApiSession, apiDashboard, myAssets, maintenanceSchedules, notifications, currentUser]);
+
+  if (isApiSession && loading && !apiDashboard) {
+    return (
+      <div className="space-y-5">
+        <PageHeader title={`Xin chào, ${currentUser?.fullName || 'Nhân viên'}`} />
+        <div className="bg-white rounded-sm border border-slate-200">
+          <LoadingState message="Đang tải tổng quan tài sản cá nhân..." />
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-5">
       <PageHeader
         title={`Xin chào, ${currentUser?.fullName || 'Nhân viên'}`}
         actions={
-          <Link
-            to="/employee/report-damage"
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-sm bg-blue-700 hover:bg-blue-800 text-white text-xs font-medium"
-          >
-            <AlertTriangle className="w-3.5 h-3.5" />
-            Báo hỏng thiết bị
-          </Link>
+          <div className="flex items-center gap-2">
+            {isApiSession && (
+              <button
+                type="button"
+                onClick={() => loadDashboard({ force: true })}
+                disabled={loading}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium disabled:opacity-60"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+                Làm mới
+              </button>
+            )}
+            <Link
+              to="/employee/report-damage"
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-sm bg-blue-700 hover:bg-blue-800 text-white text-xs font-medium"
+            >
+              <AlertTriangle className="w-3.5 h-3.5" />
+              Báo hỏng thiết bị
+            </Link>
+          </div>
         }
       />
 
       {/* 4 KPI Cards */}
       <div className="grid grid-cols-2 xl:grid-cols-4 gap-3.5">
-        <StatCard title="Tài sản đang giữ" value={myAssets.length} icon={Package} tone="navy" />
+        <StatCard title="Tài sản đang giữ" value={totalAssetsCount} icon={Package} tone="navy" />
         <StatCard title="Đang sử dụng" value={inUseCount} icon={PackageCheck} tone="blue" />
         <StatCard title="Yêu cầu đang xử lý" value={processingReqCount} icon={Clock} tone="amber" />
         <StatCard title="Đã hoàn thành" value={completedReqCount} icon={CheckCircle2} tone="emerald" />
@@ -122,7 +192,7 @@ export default function EmployeeDashboard() {
                         <div className="font-medium text-sm text-slate-900 truncate">{asset.name}</div>
                         <div className="text-xs text-slate-500 mt-0.5 truncate">
                           <span className="font-mono text-blue-700 font-semibold">{asset.code}</span> •{' '}
-                          {locMap[asset.locationId] || '—'} • {formatDateVN(asset.assignedDate)}
+                          {asset.locationName || locMap[asset.locationId] || '—'} • {formatDateVN(asset.assignedDate)}
                         </div>
                       </div>
                     </div>
@@ -193,6 +263,14 @@ export default function EmployeeDashboard() {
                 <span className="text-[11px] text-slate-400 mt-1 block">{ntf.time}</span>
               </div>
             ))}
+
+            {myAlerts.pendingHandover.length === 0 &&
+              myAlerts.upcomingMnt.length === 0 &&
+              myAlerts.myNotifs.length === 0 && (
+                <div className="p-6 text-center text-xs text-slate-500">
+                  Hiện chưa có thông báo hoặc lịch bảo trì nào.
+                </div>
+              )}
           </div>
         </div>
       </div>

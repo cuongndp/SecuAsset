@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   ClipboardList,
@@ -10,17 +10,34 @@ import {
 import { RoleLayout } from './RoleLayout';
 import { useAuth } from '../hooks/useAuth';
 import { useData } from '../hooks/useData';
+import { getEmployeeDashboardApi } from '../services/employeeService';
 
 export default function EmployeeLayout() {
-  const { currentUser } = useAuth();
+  const { currentUser, isApiSession } = useAuth();
   const { assets } = useData();
+  const [apiPendingConfirmCount, setApiPendingConfirmCount] = useState(0);
+
+  useEffect(() => {
+    if (!isApiSession) return undefined;
+    let active = true;
+    getEmployeeDashboardApi()
+      .then((d) => {
+        if (active) setApiPendingConfirmCount(d.pendingConfirmCount ?? 0);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [isApiSession]);
 
   const pendingConfirmCount = useMemo(
     () =>
-      assets.filter(
-        (a) => a.assignedUserId === currentUser?.id && a.handoverStatus === 'PENDING_CONFIRM'
-      ).length,
-    [assets, currentUser]
+      isApiSession
+        ? apiPendingConfirmCount
+        : assets.filter(
+            (a) => a.assignedUserId === currentUser?.id && a.handoverStatus === 'PENDING_CONFIRM'
+          ).length,
+    [isApiSession, apiPendingConfirmCount, assets, currentUser]
   );
 
   const menuItems = useMemo(

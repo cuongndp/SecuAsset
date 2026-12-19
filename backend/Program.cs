@@ -7,6 +7,7 @@ using backend.Services.AuditLogs;
 using backend.Services.Categories;
 using backend.Services.Dashboard;
 using backend.Services.Departments;
+using backend.Services.Employee;
 using backend.Services.Locations;
 using backend.Services.Maintenance;
 using backend.Services.RepairRequests;
@@ -103,6 +104,7 @@ builder.Services.AddScoped<IMaintenanceService, MaintenanceService>();
 builder.Services.AddScoped<IRepairRequestService, RepairRequestService>();
 builder.Services.AddScoped<IStocktakeService, StocktakeService>();
 builder.Services.AddScoped<IReportService, ReportService>();
+builder.Services.AddScoped<IEmployeeService, EmployeeService>();
 builder.Services.AddScoped<IAttachmentService, AttachmentService>();
 
 builder.Services.AddCors(o => o.AddPolicy("web", p => p

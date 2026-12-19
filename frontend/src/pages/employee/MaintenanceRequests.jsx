@@ -1,29 +1,64 @@
-import { useMemo, useState } from 'react';
-import { Eye, Plus, Wrench } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Eye, Loader2, Plus, RefreshCw, Wrench } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
 import { useData } from '../../hooks/useData';
 import { useToast } from '../../hooks/useToast';
+import { getEmployeeAssetsApi } from '../../services/employeeService';
+import {
+  createRepairRequestApi,
+  getRepairRequestsApi,
+} from '../../services/repairRequestService';
 import { PageHeader } from '../../components/common/PageHeader';
 import { DataTable } from '../../components/tables/DataTable';
 import { Badge } from '../../components/common/Badge';
 import { Modal } from '../../components/common/Modal';
+import { LoadingState } from '../../components/common/LoadingState';
 import { FormField } from '../../components/forms/FormField';
 import { inputClassName } from '../../components/forms/formStyles';
 import { PRIORITY_META, REQUEST_STATUS_META } from '../../utils/formatters';
 
 export default function EmployeeMaintenanceRequests() {
-  const { currentUser } = useAuth();
+  const { currentUser, isApiSession } = useAuth();
   const { assets, repairRequests, createRepairRequest } = useData();
   const { toast } = useToast();
 
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
+  const [apiAssets, setApiAssets] = useState([]);
+  const [apiRequests, setApiRequests] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
   const [detailReq, setDetailReq] = useState(null);
 
+  const loadData = useCallback(async () => {
+    if (!isApiSession) return;
+    setLoading(true);
+    try {
+      const [assetList, reqList] = await Promise.all([
+        getEmployeeAssetsApi(),
+        getRepairRequestsApi(),
+      ]);
+      setApiAssets(assetList);
+      setApiRequests(reqList);
+    } catch (err) {
+      toast.error(err.message || 'Không thể tải danh sách yêu cầu bảo trì.');
+    } finally {
+      setLoading(false);
+    }
+  }, [isApiSession, toast]);
+
+  useEffect(() => {
+    if (!isApiSession) return undefined;
+    const timer = setTimeout(() => {
+      loadData();
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [isApiSession, loadData]);
+
   const myAssets = useMemo(
-    () => assets.filter((a) => a.assignedUserId === currentUser?.id),
-    [assets, currentUser]
+    () => (isApiSession ? apiAssets : assets.filter((a) => a.assignedUserId === currentUser?.id)),
+    [isApiSession, apiAssets, assets, currentUser]
   );
 
   const [form, setForm] = useState({
@@ -34,27 +69,34 @@ export default function EmployeeMaintenanceRequests() {
     description: '',
   });
 
-  const assetMap = useMemo(() => Object.fromEntries(assets.map((a) => [a.id, a])), [assets]);
+  const assetMap = useMemo(
+    () => Object.fromEntries((isApiSession ? apiAssets : assets).map((a) => [a.id, a])),
+    [isApiSession, apiAssets, assets]
+  );
 
   const myRequests = useMemo(() => {
+    const source = isApiSession
+      ? apiRequests
+      : repairRequests.filter((r) => r.requesterId === currentUser?.id);
     const kw = search.trim().toLowerCase();
-    return repairRequests.filter((r) => {
-      if (r.requesterId !== currentUser?.id) return false;
+    return source.filter((r) => {
       const asset = assetMap[r.assetId];
+      const assetCode = r.assetCode || asset?.code || '';
+      const assetName = r.assetName || asset?.name || '';
       const matchSearch =
         !kw ||
-        r.code.toLowerCase().includes(kw) ||
-        r.issueType.toLowerCase().includes(kw) ||
-        (asset?.code || '').toLowerCase().includes(kw) ||
-        (asset?.name || '').toLowerCase().includes(kw);
+        (r.code || '').toLowerCase().includes(kw) ||
+        (r.issueType || '').toLowerCase().includes(kw) ||
+        assetCode.toLowerCase().includes(kw) ||
+        assetName.toLowerCase().includes(kw);
       const matchStatus = statusFilter === 'ALL' || r.status === statusFilter;
       return matchSearch && matchStatus;
     });
-  }, [repairRequests, currentUser, search, statusFilter, assetMap]);
+  }, [isApiSession, apiRequests, repairRequests, currentUser, search, statusFilter, assetMap]);
 
   const openCreateModal = () => {
     setForm({
-      assetId: myAssets[0]?.id || '',
+      assetId: myAssets[0]?.id ? String(myAssets[0].id) : '',
       requestType: 'MAINTENANCE',
       issueType: 'Bảo dưỡng định kỳ / Vệ sinh thiết bị',
       priority: 'MEDIUM',
@@ -63,12 +105,34 @@ export default function EmployeeMaintenanceRequests() {
     setModalOpen(true);
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     if (!form.assetId || !form.description.trim()) {
       toast.error('Vui lòng chọn thiết bị và nhập nội dung yêu cầu.');
       return;
     }
+
+    if (isApiSession) {
+      setSubmitting(true);
+      try {
+        await createRepairRequestApi({
+          assetId: Number(form.assetId),
+          requestType: form.requestType,
+          issueType: form.issueType,
+          priority: form.priority,
+          description: form.description.trim(),
+        });
+        toast.success('Đã gửi yêu cầu bảo trì/sửa chữa đến Quản lý tài sản.');
+        setModalOpen(false);
+        await loadData();
+      } catch (err) {
+        toast.error(err.message || 'Không thể gửi yêu cầu bảo trì.');
+      } finally {
+        setSubmitting(false);
+      }
+      return;
+    }
+
     createRepairRequest(form, currentUser);
     toast.success('Đã gửi yêu cầu bảo trì/sửa chữa đến Quản lý tài sản.');
     setModalOpen(false);
@@ -93,9 +157,9 @@ export default function EmployeeMaintenanceRequests() {
         const asset = assetMap[r.assetId];
         return (
           <div>
-            <div className="font-semibold text-slate-900">{asset?.name || r.assetId}</div>
+            <div className="font-semibold text-slate-900">{r.assetName || asset?.name || r.assetId}</div>
             <div className="text-xs text-slate-500">
-              {asset?.code} • {r.issueType}
+              {r.assetCode || asset?.code || '—'} • {r.issueType}
             </div>
           </div>
         );
@@ -163,42 +227,60 @@ export default function EmployeeMaintenanceRequests() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Yêu cầu Bảo trì & Sửa chữa"
-        description="Gửi đề xuất bảo dưỡng định kỳ hoặc sửa chữa thiết bị và theo dõi phản hồi từ Quản lý tài sản."
+        title="Yêu cầu bảo trì & sửa chữa"
         actions={
-          <button
-            type="button"
-            onClick={openCreateModal}
-            disabled={myAssets.length === 0}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-sm bg-blue-700 hover:bg-blue-800 disabled:opacity-50 text-white text-sm font-medium cursor-pointer"
-          >
-            <Plus className="w-4 h-4" />
-            Gửi yêu cầu mới
-          </button>
+          <div className="flex items-center gap-2">
+            {isApiSession && (
+              <button
+                type="button"
+                onClick={loadData}
+                disabled={loading}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-sm border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium disabled:opacity-60 cursor-pointer"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+                Làm mới
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={openCreateModal}
+              disabled={myAssets.length === 0}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-sm bg-blue-700 hover:bg-blue-800 disabled:opacity-50 text-white text-sm font-medium cursor-pointer"
+            >
+              <Plus className="w-4 h-4" />
+              Gửi yêu cầu mới
+            </button>
+          </div>
         }
       />
 
-      <DataTable
-        columns={columns}
-        data={myRequests}
-        searchValue={search}
-        onSearchChange={setSearch}
-        searchPlaceholder="Tìm theo mã YC, tên thiết bị..."
-        filters={
-          <select
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-            className="px-3 py-2 text-sm bg-white border border-slate-300 rounded-sm outline-none"
-          >
-            <option value="ALL">Tất cả trạng thái</option>
-            {Object.entries(REQUEST_STATUS_META).map(([k, v]) => (
-              <option key={k} value={k}>
-                {v.label}
-              </option>
-            ))}
-          </select>
-        }
-      />
+      {isApiSession && loading && apiRequests.length === 0 ? (
+        <div className="bg-white rounded-sm border border-slate-200">
+          <LoadingState message="Đang tải danh sách yêu cầu bảo trì..." />
+        </div>
+      ) : (
+        <DataTable
+          columns={columns}
+          data={myRequests}
+          searchValue={search}
+          onSearchChange={setSearch}
+          searchPlaceholder="Tìm theo mã YC, tên thiết bị..."
+          filters={
+            <select
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              className="px-3 py-2 text-sm bg-white border border-slate-300 rounded-sm outline-none"
+            >
+              <option value="ALL">Tất cả trạng thái</option>
+              {Object.entries(REQUEST_STATUS_META).map(([k, v]) => (
+                <option key={k} value={k}>
+                  {v.label}
+                </option>
+              ))}
+            </select>
+          }
+        />
+      )}
 
       {/* Create Request Modal */}
       <Modal
@@ -217,10 +299,11 @@ export default function EmployeeMaintenanceRequests() {
             <button
               type="submit"
               form="emp-mnt-form"
-              className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-blue-700 hover:bg-blue-800 rounded-sm cursor-pointer"
+              disabled={submitting}
+              className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-blue-700 hover:bg-blue-800 disabled:opacity-60 rounded-sm cursor-pointer"
             >
-              <Wrench className="w-4 h-4" />
-              Gửi yêu cầu
+              {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Wrench className="w-4 h-4" />}
+              {submitting ? 'Đang gửi...' : 'Gửi yêu cầu'}
             </button>
           </>
         }
@@ -297,8 +380,9 @@ export default function EmployeeMaintenanceRequests() {
           <div className="space-y-3 text-xs text-slate-700">
             <div className="p-3.5 rounded-sm bg-slate-50 border border-slate-200 space-y-1.5">
               <div>
-                <strong>Thiết bị:</strong> {assetMap[detailReq.assetId]?.code} —{' '}
-                {assetMap[detailReq.assetId]?.name}
+                <strong>Thiết bị:</strong>{' '}
+                {detailReq.assetCode || assetMap[detailReq.assetId]?.code || '—'} —{' '}
+                {detailReq.assetName || assetMap[detailReq.assetId]?.name || '—'}
               </div>
               <div>
                 <strong>Nội dung:</strong> {detailReq.issueType}
