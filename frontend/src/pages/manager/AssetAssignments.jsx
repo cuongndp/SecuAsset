@@ -46,8 +46,10 @@ export default function ManagerAssetAssignments() {
       setApiEmployees(
         (empOpts || []).map((u) => ({
           id: u.userId,
+          employeeCode: u.employeeCode || '',
           fullName: u.fullName,
           email: u.email || u.username || '',
+          position: u.position || '',
           departmentId: u.departmentId ?? null,
           role: u.role,
           status: u.status || 'ACTIVE',
@@ -143,6 +145,13 @@ export default function ManagerAssetAssignments() {
     });
   }, [isApiSession, apiAssignments, assignments, search, assetMap, userMap]);
 
+  const filteredEmployees = useMemo(() => {
+    if (!form.departmentId) return activeEmployees;
+    return activeEmployees.filter(
+      (u) => String(u.departmentId ?? '') === String(form.departmentId)
+    );
+  }, [activeEmployees, form.departmentId]);
+
   const openModal = () => {
     setForm({
       assetId: '',
@@ -156,12 +165,28 @@ export default function ManagerAssetAssignments() {
     setModalOpen(true);
   };
 
+  const handleDepartmentChange = (deptId) => {
+    setForm((prev) => {
+      const currentEmp = prev.employeeId ? userMap[String(prev.employeeId)] : null;
+      const keepEmployee =
+        !deptId ||
+        (currentEmp && String(currentEmp.departmentId ?? '') === String(deptId));
+      return {
+        ...prev,
+        departmentId: deptId,
+        employeeId: keepEmployee ? prev.employeeId : '',
+      };
+    });
+    setErrors((prev) => ({ ...prev, departmentId: '' }));
+  };
+
   const handleEmployeeChange = (empId) => {
     const emp = userMap[String(empId)];
     setForm((prev) => ({
       ...prev,
       employeeId: empId,
-      departmentId: empId ? emp?.departmentId || prev.departmentId : prev.departmentId,
+      departmentId:
+        prev.departmentId || (empId && emp?.departmentId ? String(emp.departmentId) : ''),
     }));
     setErrors((prev) => ({
       ...prev,
@@ -364,37 +389,45 @@ export default function ManagerAssetAssignments() {
           </FormField>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <FormField label="Nhân viên nhận tài sản" required error={errors.employeeId}>
-              <SearchableSelect
-                value={form.employeeId}
-                onChange={handleEmployeeChange}
-                hasError={Boolean(errors.employeeId)}
-                placeholder="Nhập mã NV, họ tên hoặc email..."
-                emptyMessage="Không có nhân viên đang hoạt động"
-                options={activeEmployees.map((u) => ({
-                  value: u.id,
-                  label: u.employeeCode ? `${u.employeeCode} — ${u.fullName}` : u.fullName,
-                  sublabel: u.email,
-                  keywords: `${u.employeeCode || ''} ${u.fullName || ''} ${u.email || ''}`,
-                }))}
-              />
-            </FormField>
-
             <FormField label="Phòng ban sử dụng" required error={errors.departmentId}>
               <SearchableSelect
                 value={form.departmentId}
-                onChange={(val) => {
-                  setForm({ ...form, departmentId: val });
-                  if (errors.departmentId) setErrors((prev) => ({ ...prev, departmentId: '' }));
-                }}
+                onChange={handleDepartmentChange}
                 hasError={Boolean(errors.departmentId)}
-                placeholder="Chọn hoặc nhập tên phòng ban..."
+                placeholder="Chọn hoặc nhập mã / tên phòng ban..."
                 emptyMessage="Chưa có dữ liệu phòng ban"
                 options={departmentsList.map((d) => ({
                   value: d.id,
                   label: d.code ? `${d.code} — ${d.name}` : d.name,
                   keywords: `${d.code || ''} ${d.name || ''}`,
                 }))}
+              />
+            </FormField>
+
+            <FormField label="Nhân viên nhận tài sản" required error={errors.employeeId}>
+              <SearchableSelect
+                value={form.employeeId}
+                onChange={handleEmployeeChange}
+                hasError={Boolean(errors.employeeId)}
+                placeholder={
+                  form.departmentId
+                    ? 'Nhập mã NV, họ tên trong phòng ban...'
+                    : 'Chọn phòng ban trước hoặc nhập tên NV...'
+                }
+                emptyMessage={
+                  form.departmentId
+                    ? 'Phòng ban này chưa có nhân viên hoạt động'
+                    : 'Không có nhân viên đang hoạt động'
+                }
+                options={filteredEmployees.map((u) => {
+                  const deptLabel = !form.departmentId && u.departmentId ? deptMap[String(u.departmentId)] : '';
+                  return {
+                    value: u.id,
+                    label: u.employeeCode ? `${u.employeeCode} — ${u.fullName}` : u.fullName,
+                    sublabel: [deptLabel, u.position, u.email].filter(Boolean).join(' • '),
+                    keywords: `${u.employeeCode || ''} ${u.fullName || ''} ${u.email || ''} ${deptLabel}`,
+                  };
+                })}
               />
             </FormField>
 
