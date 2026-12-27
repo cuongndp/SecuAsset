@@ -70,12 +70,86 @@ public class ReportService : IReportService
             .Select(l => new { l.LocationId, l.LocationCode, l.LocationName })
             .ToListAsync(ct);
 
-        var maintenanceAgg = await _db.MaintenanceSchedules
+        var maintenanceQuery = _db.MaintenanceSchedules
             .AsNoTracking()
-            .Where(m => m.IsActive)
-            .GroupBy(_ => 1)
-            .Select(g => new { Count = g.Count(), TotalCost = g.Sum(x => x.Cost) })
-            .FirstOrDefaultAsync(ct);
+            .Where(m => m.IsActive && !m.Asset.IsDeleted);
+
+        if (query.CategoryId.HasValue && query.CategoryId.Value > 0)
+            maintenanceQuery = maintenanceQuery.Where(m => m.Asset.CategoryId == query.CategoryId.Value);
+
+        if (query.LocationId.HasValue && query.LocationId.Value > 0)
+            maintenanceQuery = maintenanceQuery.Where(m => m.Asset.LocationId == query.LocationId.Value);
+
+        var rawMaintenance = await maintenanceQuery
+            .Select(m => new
+            {
+                Id = m.ScheduleId,
+                Source = "SCHEDULE",
+                MaintenanceCode = m.MaintenanceCode ?? $"BT-{m.ScheduleId:D4}",
+                m.AssetId,
+                AssetCode = m.Asset.AssetCode,
+                AssetName = m.Asset.Name,
+                m.Asset.CategoryId,
+                CategoryName = m.Asset.Category.CategoryName,
+                m.Title,
+                m.MaintenanceType,
+                m.Status,
+                m.ScheduledDate,
+                m.CompletedDate,
+                TechnicianName = m.TechnicianName ?? "—",
+                m.Cost,
+                m.CreatedAt,
+            })
+            .ToListAsync(ct);
+
+        var repairQuery = _db.RepairRequests
+            .AsNoTracking()
+            .Where(r => !r.Asset.IsDeleted && r.Status != "REJECTED" && (r.Cost > 0 || r.Status == "COMPLETED"));
+
+        if (query.CategoryId.HasValue && query.CategoryId.Value > 0)
+            repairQuery = repairQuery.Where(r => r.Asset.CategoryId == query.CategoryId.Value);
+
+        if (query.LocationId.HasValue && query.LocationId.Value > 0)
+            repairQuery = repairQuery.Where(r => r.Asset.LocationId == query.LocationId.Value);
+
+        var rawRepairs = await repairQuery
+            .Select(r => new
+            {
+                Id = r.RequestId,
+                Source = "REQUEST",
+                MaintenanceCode = r.RequestCode,
+                r.AssetId,
+                AssetCode = r.Asset.AssetCode,
+                AssetName = r.Asset.Name,
+                r.Asset.CategoryId,
+                CategoryName = r.Asset.Category.CategoryName,
+                Title = !string.IsNullOrWhiteSpace(r.Resolution)
+                    ? $"{r.IssueType} — {r.Resolution}"
+                    : r.IssueType,
+                MaintenanceType = r.RequestType == "MAINTENANCE" ? "PREVENTIVE" : "CORRECTIVE",
+                r.Status,
+                ScheduledDate = (DateTime?)r.CreatedAt,
+                CompletedDate = r.Status == "COMPLETED" ? (DateTime?)r.UpdatedAt : null,
+                TechnicianName = r.Manager != null ? r.Manager.FullName : "—",
+                r.Cost,
+                r.CreatedAt,
+            })
+            .ToListAsync(ct);
+
+        var maintenanceRows = rawMaintenance
+            .Concat(rawRepairs)
+            .Where(m =>
+            {
+                var refDate = (m.CompletedDate ?? m.ScheduledDate ?? m.CreatedAt).Date;
+                if (query.StartDate.HasValue && refDate < query.StartDate.Value.Date)
+                    return false;
+                if (query.EndDate.HasValue && refDate > query.EndDate.Value.Date)
+                    return false;
+                return true;
+            })
+            .OrderByDescending(m => m.CompletedDate ?? m.ScheduledDate ?? m.CreatedAt)
+            .ThenByDescending(m => m.Id)
+            .ToList();
 
         var assignmentCount = await _db.AssetAssignments.AsNoTracking().CountAsync(ct);
         var returnCount = await _db.AssetReturns.AsNoTracking().CountAsync(ct);
@@ -103,12 +177,78 @@ public class ReportService : IReportService
             })
             .ToList();
 
+        var preventiveRows = maintenanceRows
+            .Where(m => string.Equals(m.MaintenanceType, "PREVENTIVE", StringComparison.OrdinalIgnoreCase))
+            .ToList();
+        var correctiveRows = maintenanceRows
+            .Where(m => string.Equals(m.MaintenanceType, "CORRECTIVE", StringComparison.OrdinalIgnoreCase))
+            .ToList();
+
+        var maintenanceByMonth = maintenanceRows
+            .GroupBy(m => (m.CompletedDate ?? m.ScheduledDate ?? m.CreatedAt).ToString("yyyy-MM"))
+            .OrderBy(g => g.Key, StringComparer.Ordinal)
+            .Select(g => new MaintenanceMonthReportDto
+            {
+                Month = g.Key,
+                PreventiveCost = g
+                    .Where(x => string.Equals(x.MaintenanceType, "PREVENTIVE", StringComparison.OrdinalIgnoreCase))
+                    .Sum(x => x.Cost),
+                CorrectiveCost = g
+                    .Where(x => string.Equals(x.MaintenanceType, "CORRECTIVE", StringComparison.OrdinalIgnoreCase))
+                    .Sum(x => x.Cost),
+                TotalCost = g.Sum(x => x.Cost),
+                Count = g.Count(),
+            })
+            .ToList();
+
+        var maintenanceByCategory = maintenanceRows
+            .GroupBy(m => new { m.CategoryId, m.CategoryName })
+            .Select(g => new MaintenanceCategoryReportDto
+            {
+                CategoryId = g.Key.CategoryId,
+                Name = g.Key.CategoryName,
+                PreventiveCost = g
+                    .Where(x => string.Equals(x.MaintenanceType, "PREVENTIVE", StringComparison.OrdinalIgnoreCase))
+                    .Sum(x => x.Cost),
+                CorrectiveCost = g
+                    .Where(x => string.Equals(x.MaintenanceType, "CORRECTIVE", StringComparison.OrdinalIgnoreCase))
+                    .Sum(x => x.Cost),
+                TotalCost = g.Sum(x => x.Cost),
+                Count = g.Count(),
+            })
+            .OrderByDescending(c => c.TotalCost)
+            .ThenByDescending(c => c.Count)
+            .ToList();
+
+        var topMaintenanceAssets = maintenanceRows
+            .GroupBy(m => new { m.AssetId, m.AssetCode, m.AssetName, m.CategoryName })
+            .Select(g => new MaintenanceAssetSummaryDto
+            {
+                AssetId = g.Key.AssetId,
+                AssetCode = g.Key.AssetCode,
+                Name = g.Key.AssetName,
+                CategoryName = g.Key.CategoryName,
+                TotalCost = g.Sum(x => x.Cost),
+                TicketCount = g.Count(),
+            })
+            .OrderByDescending(a => a.TotalCost)
+            .ThenByDescending(a => a.TicketCount)
+            .Take(8)
+            .ToList();
+
         var dto = new AssetReportDto
         {
             TotalFilteredAssets = rows.Count,
             TotalValue = rows.Sum(r => r.Value),
-            MaintenanceScheduleCount = maintenanceAgg?.Count ?? 0,
-            TotalMaintenanceCost = maintenanceAgg?.TotalCost ?? 0m,
+            MaintenanceScheduleCount = maintenanceRows.Count,
+            TotalMaintenanceCost = maintenanceRows.Sum(m => m.Cost),
+            PreventiveCost = preventiveRows.Sum(m => m.Cost),
+            PreventiveCount = preventiveRows.Count,
+            CorrectiveCost = correctiveRows.Sum(m => m.Cost),
+            CorrectiveCount = correctiveRows.Count,
+            CompletedMaintenanceCost = maintenanceRows
+                .Where(m => string.Equals(m.Status, "COMPLETED", StringComparison.OrdinalIgnoreCase))
+                .Sum(m => m.Cost),
             AssignmentCount = assignmentCount,
             ReturnCount = returnCount,
             ByCategory = categories
@@ -143,6 +283,28 @@ public class ReportService : IReportService
                     PurchaseDate = r.PurchaseDate,
                     Value = r.Value,
                     StatusCode = r.StatusCode,
+                })
+                .ToList(),
+            MaintenanceByMonth = maintenanceByMonth,
+            MaintenanceByCategory = maintenanceByCategory,
+            TopMaintenanceAssets = topMaintenanceAssets,
+            MaintenanceItems = maintenanceRows
+                .Select(m => new ReportMaintenanceRowDto
+                {
+                    ScheduleId = m.Id,
+                    Source = m.Source,
+                    MaintenanceCode = m.MaintenanceCode,
+                    AssetId = m.AssetId,
+                    AssetCode = m.AssetCode,
+                    AssetName = m.AssetName,
+                    CategoryName = m.CategoryName,
+                    Title = m.Title,
+                    MaintenanceType = m.MaintenanceType,
+                    Status = m.Status,
+                    ScheduledDate = m.ScheduledDate,
+                    CompletedDate = m.CompletedDate,
+                    TechnicianName = m.TechnicianName,
+                    Cost = m.Cost,
                 })
                 .ToList(),
         };

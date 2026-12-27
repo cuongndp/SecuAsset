@@ -57,3 +57,22 @@ public class AssetQrDto
     public bool IsActive { get; set; }
     public DateTime IssuedAt { get; set; }
 }
+
+public class RegenerateQrRequest
+{
+    public string Reason { get; set; } = string.Empty;
+}
+
+public class QrScanResultDto
+{
+    public string Status { get; set; } = "VALID";
+    public string Message { get; set; } = string.Empty;
+    public int? QrCodeId { get; set; }
+    public string QrValue { get; set; } = string.Empty;
+    public bool IsActive { get; set; }
+    public DateTime? IssuedAt { get; set; }
+    public DateTime? RevokeAt { get; set; }
+    public string? RevokeReason { get; set; }
+    public bool CanOpenDetail { get; set; }
+    public AssetDto? Asset { get; set; }
+}

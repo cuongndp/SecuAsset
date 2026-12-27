@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Loader2, Send, Upload } from 'lucide-react';
+import { Loader2, QrCode, Send, Upload } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
 import { useData } from '../../hooks/useData';
 import { useToast } from '../../hooks/useToast';
@@ -8,6 +8,7 @@ import { getEmployeeAssetsApi } from '../../services/employeeService';
 import { uploadAttachmentApi } from '../../services/attachmentService';
 import { createRepairRequestApi } from '../../services/repairRequestService';
 import { PageHeader } from '../../components/common/PageHeader';
+import { QrScannerModal } from '../../components/common/QrScannerModal';
 import { FormField } from '../../components/forms/FormField';
 import { SearchableSelect } from '../../components/forms/SearchableSelect';
 import { inputClassName } from '../../components/forms/formStyles';
@@ -68,6 +69,7 @@ export default function EmployeeReportDamage() {
   const [previewUrl, setPreviewUrl] = useState('');
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [qrScanOpen, setQrScanOpen] = useState(false);
 
   const effectiveAssetId = useMemo(() => {
     if (assetId && myAssets.some((a) => String(a.id) === String(assetId))) return String(assetId);
@@ -173,18 +175,31 @@ export default function EmployeeReportDamage() {
 
         <form onSubmit={handleSubmit} className="space-y-5">
           <FormField label="Chọn thiết bị gặp sự cố" required>
-            <SearchableSelect
-              value={effectiveAssetId}
-              onChange={(val) => setAssetId(val)}
-              placeholder="Nhập mã hoặc tên thiết bị được cấp..."
-              emptyMessage="Bạn chưa có thiết bị được cấp"
-              options={myAssets.map((a) => ({
-                value: a.id,
-                label: `${a.code} — ${a.name}`,
-                sublabel: [a.brand, a.model, a.serialNumber].filter(Boolean).join(' • '),
-                keywords: `${a.code} ${a.name} ${a.brand || ''} ${a.model || ''} ${a.serialNumber || ''}`,
-              }))}
-            />
+            <div className="flex items-start gap-2">
+              <div className="flex-1 min-w-0">
+                <SearchableSelect
+                  value={effectiveAssetId}
+                  onChange={(val) => setAssetId(val)}
+                  placeholder="Nhập mã hoặc tên thiết bị được cấp..."
+                  emptyMessage="Bạn chưa có thiết bị được cấp"
+                  options={myAssets.map((a) => ({
+                    value: a.id,
+                    label: `${a.code} — ${a.name}`,
+                    sublabel: [a.brand, a.model, a.serialNumber].filter(Boolean).join(' • '),
+                    keywords: `${a.code} ${a.name} ${a.brand || ''} ${a.model || ''} ${a.serialNumber || ''}`,
+                  }))}
+                />
+              </div>
+              <button
+                type="button"
+                onClick={() => setQrScanOpen(true)}
+                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-[3px] shrink-0 cursor-pointer"
+                title="Quét QR từ ảnh hoặc camera để chọn nhanh thiết bị"
+              >
+                <QrCode className="w-4 h-4 text-blue-700" />
+                Quét QR
+              </button>
+            </div>
           </FormField>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -286,6 +301,23 @@ export default function EmployeeReportDamage() {
           </div>
         </form>
       </div>
+
+      <QrScannerModal
+        isOpen={qrScanOpen}
+        onClose={() => setQrScanOpen(false)}
+        title="Quét QR chọn thiết bị báo hỏng"
+        selectLabel="Chọn thiết bị này để báo hỏng"
+        onSelectAsset={(scanned) => {
+          const owned = myAssets.find((a) => String(a.id) === String(scanned.id));
+          if (!owned) {
+            toast.error(`Thiết bị ${scanned.code} không thuộc danh sách đang bàn giao cho bạn.`);
+            return;
+          }
+          setAssetId(String(owned.id));
+          setError('');
+          toast.success(`Đã chọn thiết bị ${owned.code} — ${owned.name}.`);
+        }}
+      />
     </div>
   );
 }

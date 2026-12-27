@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { CheckCircle2, ClipboardCheck, Loader2, Plus, RefreshCw } from 'lucide-react';
+import { CheckCircle2, ClipboardCheck, Loader2, Plus, QrCode, RefreshCw } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
 import { useData } from '../../hooks/useData';
 import { useToast } from '../../hooks/useToast';
@@ -16,6 +16,7 @@ import { Badge } from '../../components/common/Badge';
 import { EmptyState } from '../../components/common/EmptyState';
 import { LoadingState } from '../../components/common/LoadingState';
 import { Modal } from '../../components/common/Modal';
+import { QrScannerModal } from '../../components/common/QrScannerModal';
 import { FormField } from '../../components/forms/FormField';
 import { inputClassName } from '../../components/forms/formStyles';
 import {
@@ -44,6 +45,8 @@ export default function ManagerInventory() {
 
   const [selectedId, setSelectedId] = useState(() => (isApiSession ? '' : stocktakes[0]?.id || ''));
   const [modalOpen, setModalOpen] = useState(false);
+  const [qrScanOpen, setQrScanOpen] = useState(false);
+  const [highlightedAssetId, setHighlightedAssetId] = useState(null);
   const [title, setTitle] = useState('');
 
   const loadApiData = useCallback(async () => {
@@ -295,15 +298,25 @@ export default function ManagerInventory() {
                 </p>
               </div>
               {activeStocktake.status !== 'COMPLETED' && (
-                <button
-                  type="button"
-                  onClick={handleCompleteStocktake}
-                  disabled={completing}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-[3px] bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium cursor-pointer disabled:opacity-50"
-                >
-                  {completing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CheckCircle2 className="w-3.5 h-3.5" />}
-                  Lưu & Chốt kỳ kiểm kê
-                </button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setQrScanOpen(true)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[3px] bg-white border border-slate-300 hover:bg-slate-50 text-slate-800 text-xs font-medium cursor-pointer"
+                  >
+                    <QrCode className="w-3.5 h-3.5 text-blue-700" />
+                    Quét QR đối chiếu
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleCompleteStocktake}
+                    disabled={completing}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-[3px] bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium cursor-pointer disabled:opacity-50"
+                  >
+                    {completing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CheckCircle2 className="w-3.5 h-3.5" />}
+                    Lưu & Chốt kỳ kiểm kê
+                  </button>
+                </div>
               )}
             </div>
 
@@ -332,7 +345,15 @@ export default function ManagerInventory() {
                       const resMeta = STOCKTAKE_RESULT_META[item.result] || STOCKTAKE_RESULT_META.MATCH;
                       const disabled = activeStocktake.status === 'COMPLETED';
                       return (
-                        <tr key={item.assetId} className="hover:bg-slate-50">
+                        <tr
+                          key={item.assetId}
+                          id={`stocktake-row-${item.assetId}`}
+                          className={`hover:bg-slate-50 transition-colors ${
+                            String(highlightedAssetId) === String(item.assetId)
+                              ? 'bg-blue-50/80 ring-1 ring-inset ring-blue-300'
+                              : ''
+                          }`}
+                        >
                           <td className="px-4 py-3">
                             <div className="font-semibold text-slate-900 text-sm">
                               {item.assetName || asset?.name || item.assetId}
@@ -468,6 +489,29 @@ export default function ManagerInventory() {
           </p>
         </form>
       </Modal>
+
+      <QrScannerModal
+        isOpen={qrScanOpen}
+        onClose={() => setQrScanOpen(false)}
+        title="Quét QR đối chiếu kiểm kê"
+        selectLabel="Tìm & Đối chiếu thiết bị này"
+        onSelectAsset={(asset) => {
+          const foundItem = activeStocktake?.items?.find(
+            (it) => String(it.assetId) === String(asset.id)
+          );
+          if (!foundItem) {
+            toast.warning(`Thiết bị ${asset.code} không nằm trong danh sách đợt kiểm kê hiện tại.`);
+            return;
+          }
+          setHighlightedAssetId(asset.id);
+          toast.success(`Đã định vị thiết bị ${asset.code} — ${asset.name} trong bảng kiểm kê.`);
+          setTimeout(() => {
+            document
+              .getElementById(`stocktake-row-${asset.id}`)
+              ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          }, 100);
+        }}
+      />
     </div>
   );
 }

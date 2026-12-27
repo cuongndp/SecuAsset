@@ -9,6 +9,7 @@ import {
   deleteAssetApi,
   getAssetQrCodeApi,
   getAssetsApi,
+  regenerateAssetQrCodeApi,
   updateAssetApi,
 } from '../../services/assetService';
 import { getCategoriesApi } from '../../services/categoryService';
@@ -19,6 +20,7 @@ import { Badge } from '../../components/common/Badge';
 import { Modal } from '../../components/common/Modal';
 import { ConfirmDialog } from '../../components/common/ConfirmDialog';
 import { QRCodeDisplay } from '../../components/common/QRCodeDisplay';
+import { QrScannerModal } from '../../components/common/QrScannerModal';
 import { AssetFormModal } from '../../components/forms/AssetFormModal';
 import { ASSET_STATUS_META, formatCurrencyVND, formatDateVN } from '../../utils/formatters';
 
@@ -43,6 +45,10 @@ export default function ManagerAssets() {
   const [formModeTitle, setFormModeTitle] = useState('');
   const [editingAsset, setEditingAsset] = useState(null);
   const [qrAsset, setQrAsset] = useState(null);
+  const [qrScanOpen, setQrScanOpen] = useState(false);
+  const [regenOpen, setRegenOpen] = useState(false);
+  const [regenReason, setRegenReason] = useState('');
+  const [regenLoading, setRegenLoading] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState(null);
 
   useEffect(() => {
@@ -323,6 +329,14 @@ export default function ManagerAssets() {
             )}
             <button
               type="button"
+              onClick={() => setQrScanOpen(true)}
+              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-sm bg-white border border-slate-300 hover:bg-slate-50 text-slate-800 text-sm font-medium cursor-pointer"
+            >
+              <QrCode className="w-4 h-4 text-blue-700" />
+              Quét mã QR
+            </button>
+            <button
+              type="button"
               onClick={() => openCreate(true)}
               className="inline-flex items-center gap-2 px-3.5 py-2 rounded-sm bg-white border border-slate-300 hover:bg-slate-50 text-slate-800 text-sm font-medium cursor-pointer"
             >
@@ -406,7 +420,11 @@ export default function ManagerAssets() {
       {/* QR Code Preview Modal */}
       <Modal
         isOpen={Boolean(qrAsset)}
-        onClose={() => setQrAsset(null)}
+        onClose={() => {
+          setQrAsset(null);
+          setRegenOpen(false);
+          setRegenReason('');
+        }}
         title={`Mã QR Định danh: ${qrAsset?.code || ''}`}
         subtitle={qrAsset?.name}
         size="sm"
@@ -426,16 +444,95 @@ export default function ManagerAssets() {
                 <strong>Vị trí:</strong> {qrAsset.locationName || locationMap[String(qrAsset.locationId)] || '—'}
               </div>
             </div>
-            <button
-              type="button"
-              onClick={() => window.print()}
-              className="px-4 py-2 text-xs font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded-sm cursor-pointer no-print"
-            >
-              In tem QR thiết bị
-            </button>
+
+            {regenOpen ? (
+              <div className="w-full p-3 rounded-sm border border-slate-200 bg-slate-50 text-left space-y-2 no-print">
+                <label className="block text-xs font-semibold text-slate-700">
+                  Lý do thu hồi tem cũ & cấp lại mã QR *
+                </label>
+                <input
+                  type="text"
+                  value={regenReason}
+                  onChange={(e) => setRegenReason(e.target.value)}
+                  placeholder="VD: Tem bị mờ, rách hoặc dán nhầm..."
+                  className="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-sm outline-none focus:border-blue-600"
+                />
+                <div className="flex items-center justify-end gap-2">
+                  <button
+                    type="button"
+                    disabled={regenLoading}
+                    onClick={() => {
+                      setRegenOpen(false);
+                      setRegenReason('');
+                    }}
+                    className="px-2.5 py-1 text-xs font-medium text-slate-600 bg-white border border-slate-300 rounded-sm cursor-pointer"
+                  >
+                    Hủy
+                  </button>
+                  <button
+                    type="button"
+                    disabled={regenLoading}
+                    onClick={async () => {
+                      if (!regenReason.trim()) {
+                        toast.error('Vui lòng nhập lý do cấp lại mã QR.');
+                        return;
+                      }
+                      if (!isApiSession) {
+                        const nextVal = `SECUAM|${qrAsset.code}|${qrAsset.serialNumber || qrAsset.code}|V${Date.now().toString().slice(-4)}`;
+                        updateAsset(qrAsset.id, { qrValue: nextVal });
+                        setQrAsset((prev) => (prev ? { ...prev, qrValue: nextVal } : prev));
+                        setRegenOpen(false);
+                        setRegenReason('');
+                        toast.success(`Đã cấp lại mã QR mới cho ${qrAsset.code}.`);
+                        return;
+                      }
+                      setRegenLoading(true);
+                      try {
+                        const updatedQr = await regenerateAssetQrCodeApi(qrAsset.id, regenReason.trim());
+                        setQrAsset((prev) => (prev ? { ...prev, qrValue: updatedQr.qrValue } : prev));
+                        setApiAssets((prev) =>
+                          prev.map((a) => (a.id === qrAsset.id ? { ...a, qrValue: updatedQr.qrValue } : a))
+                        );
+                        setRegenOpen(false);
+                        setRegenReason('');
+                        toast.success(`Đã thu hồi tem cũ và cấp lại mã QR mới cho ${qrAsset.code}.`);
+                      } catch (err) {
+                        toast.error(err?.message || 'Không thể cấp lại mã QR.');
+                      } finally {
+                        setRegenLoading(false);
+                      }
+                    }}
+                    className="px-3 py-1 text-xs font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded-sm cursor-pointer disabled:opacity-50"
+                  >
+                    {regenLoading ? 'Đang cấp lại...' : 'Xác nhận cấp lại'}
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="flex flex-wrap items-center justify-center gap-2 no-print">
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="px-3.5 py-2 text-xs font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded-sm cursor-pointer"
+                >
+                  In tem QR thiết bị
+                </button>
+                {qrAsset.status !== 'DISPOSED' && (
+                  <button
+                    type="button"
+                    onClick={() => setRegenOpen(true)}
+                    className="px-3 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-sm cursor-pointer"
+                  >
+                    Cấp lại mã QR
+                  </button>
+                )}
+              </div>
+            )}
           </div>
         )}
       </Modal>
+
+      <QrScannerModal isOpen={qrScanOpen} onClose={() => setQrScanOpen(false)} />
 
       <ConfirmDialog
         isOpen={Boolean(deleteTarget)}
