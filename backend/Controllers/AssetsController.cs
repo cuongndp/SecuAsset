@@ -81,4 +81,25 @@ public class AssetsController : ControllerBase
         var res = await _service.GetQrCodeAsync(id, ct);
         return res.Success ? Ok(res) : NotFound(res);
     }
+
+    [HttpPost("{id:int}/qrcode/regenerate")]
+    [HasPermission(Perms.Assets, PermissionAction.Update)]
+    public async Task<IActionResult> RegenerateQrCode(int id, [FromBody] RegenerateQrRequest request, CancellationToken ct)
+    {
+        var res = await _service.RegenerateQrCodeAsync(id, request, ct);
+        if (!res.Success)
+            return res.Code == "NOT_FOUND" ? NotFound(res) : BadRequest(res);
+
+        return Ok(res);
+    }
+
+    [HttpGet("qrcode/scan")]
+    public async Task<IActionResult> ScanQrCode([FromQuery] string code, CancellationToken ct)
+    {
+        var res = await _service.ScanQrCodeAsync(code, ct);
+        if (!res.Success)
+            return res.Code == "NOT_FOUND" ? NotFound(res) : BadRequest(res);
+
+        return Ok(res);
+    }
 }

@@ -4,7 +4,7 @@ import { ArrowLeft, Ban, Calendar, MapPin, Pencil, RefreshCw, ShieldCheck, User 
 import { useAuth } from '../../hooks/useAuth';
 import { useData } from '../../hooks/useData';
 import { useToast } from '../../hooks/useToast';
-import { disposeAssetApi, getAssetByIdApi, updateAssetApi } from '../../services/assetService';
+import { disposeAssetApi, getAssetByIdApi, regenerateAssetQrCodeApi, updateAssetApi } from '../../services/assetService';
 import { getCategoriesApi } from '../../services/categoryService';
 import { getLocationsApi } from '../../services/locationService';
 import { PageHeader } from '../../components/common/PageHeader';
@@ -35,6 +35,9 @@ export default function ManagerAssetDetails() {
 
   const [editOpen, setEditOpen] = useState(false);
   const [disposeConfirm, setDisposeConfirm] = useState(false);
+  const [regenOpen, setRegenOpen] = useState(false);
+  const [regenReason, setRegenReason] = useState('');
+  const [regenLoading, setRegenLoading] = useState(false);
 
   const loadAssetDetail = useCallback(async () => {
     if (!isApiSession || !id) return;
@@ -196,6 +199,87 @@ export default function ManagerAssetDetails() {
             <p className="text-[11px] text-slate-500 mt-3">
               Quét mã QR để tra cứu nhanh số serial, vị trí đặt và lịch sử bảo trì.
             </p>
+            {asset.status !== 'DISPOSED' && (
+              <div className="w-full mt-3 pt-3 border-t border-slate-100 no-print">
+                {regenOpen ? (
+                  <div className="text-left space-y-2">
+                    <label className="block text-xs font-semibold text-slate-700">
+                      Lý do cấp lại mã QR *
+                    </label>
+                    <input
+                      type="text"
+                      value={regenReason}
+                      onChange={(e) => setRegenReason(e.target.value)}
+                      placeholder="VD: Tem mờ, rách hoặc thay mới..."
+                      className="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-sm outline-none focus:border-blue-600"
+                    />
+                    <div className="flex items-center justify-end gap-2">
+                      <button
+                        type="button"
+                        disabled={regenLoading}
+                        onClick={() => {
+                          setRegenOpen(false);
+                          setRegenReason('');
+                        }}
+                        className="px-2.5 py-1 text-xs font-medium text-slate-600 bg-white border border-slate-300 rounded-sm cursor-pointer"
+                      >
+                        Hủy
+                      </button>
+                      <button
+                        type="button"
+                        disabled={regenLoading}
+                        onClick={async () => {
+                          if (!regenReason.trim()) {
+                            toast.error('Vui lòng nhập lý do cấp lại mã QR.');
+                            return;
+                          }
+                          if (!isApiSession) {
+                            const nextVal = `SECUAM|${asset.code}|${asset.serialNumber || asset.code}|V${Date.now().toString().slice(-4)}`;
+                            updateAsset(asset.id, { qrValue: nextVal });
+                            setRegenOpen(false);
+                            setRegenReason('');
+                            toast.success('Đã cấp lại mã QR mới.');
+                            return;
+                          }
+                          setRegenLoading(true);
+                          try {
+                            const updatedQr = await regenerateAssetQrCodeApi(asset.id, regenReason.trim());
+                            setApiAsset((prev) => (prev ? { ...prev, qrValue: updatedQr.qrValue } : prev));
+                            setRegenOpen(false);
+                            setRegenReason('');
+                            toast.success('Đã thu hồi tem cũ và cấp lại mã QR mới.');
+                          } catch (err) {
+                            toast.error(err?.message || 'Không thể cấp lại mã QR.');
+                          } finally {
+                            setRegenLoading(false);
+                          }
+                        }}
+                        className="px-3 py-1 text-xs font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded-sm cursor-pointer disabled:opacity-50"
+                      >
+                        {regenLoading ? 'Đang xử lý...' : 'Xác nhận'}
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex items-center justify-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => window.print()}
+                      className="px-3 py-1.5 text-xs font-medium text-white bg-blue-700 hover:bg-blue-800 rounded-sm cursor-pointer"
+                    >
+                      In tem QR
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setRegenOpen(true)}
+                      className="px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-sm cursor-pointer"
+                    >
+                      Cấp lại mã QR
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         </div>
 

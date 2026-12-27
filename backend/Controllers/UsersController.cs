@@ -58,6 +58,7 @@ namespace backend.Controllers
         [HasPermission(Perms.Users, PermissionAction.Update)]
         public async Task<IActionResult> UpdateStatus(int id, [FromBody] UpdateUserStatusRequest request, CancellationToken ct)
         {
+            var 
             var userIdRaw = User.FindFirstValue(ClaimTypes.NameIdentifier);
             if (!int.TryParse(userIdRaw, out var currentUserId))
                 return Unauthorized();

@@ -158,3 +158,35 @@ export async function getAssetQrCodeApi(id, { force = false } = {}) {
     { ttlMs: 30 * 60 * 1000, force }
   );
 }
+
+export async function regenerateAssetQrCodeApi(id, reason) {
+  const response = await authorizedFetch(`${API_BASE}/${id}/qrcode/regenerate`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ reason }),
+  });
+  const json = await parseApiJson(response, 'Không thể cấp lại mã QR cho tài sản.');
+  invalidateClientCache(`assets:qr:${id}`);
+  invalidateClientCache(`assets:detail:${id}`);
+  invalidateClientCacheByPrefix('assets:list:');
+  return json.data;
+}
+
+export async function scanQrCodeApi(code) {
+  const params = new URLSearchParams({ code: String(code || '').trim() });
+  const response = await authorizedFetch(`${API_BASE}/qrcode/scan?${params.toString()}`);
+  const json = await parseApiJson(response, 'Không thể tra cứu mã QR.');
+  const payload = json.data || {};
+  return {
+    status: payload.status || 'VALID',
+    message: payload.message || json.message || '',
+    qrCodeId: payload.qrCodeId ?? null,
+    qrValue: payload.qrValue || '',
+    isActive: Boolean(payload.isActive),
+    issuedAt: payload.issuedAt ? String(payload.issuedAt).slice(0, 10) : '',
+    revokeAt: payload.revokeAt ? String(payload.revokeAt).slice(0, 10) : '',
+    revokeReason: payload.revokeReason || '',
+    canOpenDetail: Boolean(payload.canOpenDetail),
+    asset: payload.asset ? mapAsset(payload.asset) : null,
+  };
+}

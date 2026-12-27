@@ -469,6 +469,212 @@ public class AssetService : IAssetService
         });
     }
 
+    public async Task<ApiResponse<AssetQrDto>> RegenerateQrCodeAsync(
+        int id,
+        RegenerateQrRequest request,
+        CancellationToken ct = default)
+    {
+        var reason = request.Reason?.Trim() ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(reason))
+            return ApiResponse<AssetQrDto>.Fail("Vui lòng nhập lý do thu hồi và cấp lại mã QR.", "VALIDATION_ERROR");
+
+        var entity = await _db.Assets
+            .Include(a => a.Status)
+            .Include(a => a.QrCodes)
+            .FirstOrDefaultAsync(a => a.AssetId == id && !a.IsDeleted, ct);
+
+        if (entity is null)
+            return ApiResponse<AssetQrDto>.Fail("Không tìm thấy tài sản.", "NOT_FOUND");
+
+        if (string.Equals(entity.Status.StatusCode, "DISPOSED", StringComparison.OrdinalIgnoreCase))
+            return ApiResponse<AssetQrDto>.Fail("Không thể cấp lại mã QR cho thiết bị đã thanh lý.", "ASSET_DISPOSED");
+
+        var now = DateTime.UtcNow;
+        foreach (var oldQr in entity.QrCodes.Where(q => q.IsActive))
+        {
+            oldQr.IsActive = false;
+            oldQr.RevokeAt = now;
+            oldQr.RevokeReason = reason.Length <= 500 ? reason : reason[..500];
+        }
+
+        var version = entity.QrCodes.Count + 1;
+        var serialPart = string.IsNullOrWhiteSpace(entity.SerialNumber) ? entity.AssetCode : entity.SerialNumber;
+        var versionedBase = $"SECUAM|{entity.AssetCode}|{serialPart}|V{version}";
+        var candidate = versionedBase.Length <= 200 ? versionedBase : versionedBase[..200];
+
+        while (await _db.QRCodes.AnyAsync(q => q.QRValue == candidate, ct))
+        {
+            var suffix = $"-{Guid.NewGuid().ToString("N")[..6]}";
+            var maxPrefix = 200 - suffix.Length;
+            candidate = $"{(candidate.Length <= maxPrefix ? candidate : candidate[..maxPrefix])}{suffix}";
+        }
+
+        var newQr = new QrCode
+        {
+            AssetId = entity.AssetId,
+            QRValue = candidate,
+            IsActive = true,
+            IssuedAt = now,
+        };
+        _db.QRCodes.Add(newQr);
+        entity.UpdatedAt = now;
+        await _db.SaveChangesAsync(ct);
+
+        await _audit.LogAsync(
+            "REGENERATE_QR",
+            "Quản lý tài sản",
+            $"{entity.AssetCode} — Cấp lại mã QR mới (Lý do: {reason})",
+            "QRCodes",
+            newQr.QRCodeId.ToString(),
+            ct: ct);
+
+        return ApiResponse<AssetQrDto>.Ok(
+            new AssetQrDto
+            {
+                AssetId = entity.AssetId,
+                AssetCode = entity.AssetCode,
+                AssetName = entity.Name,
+                SerialNumber = entity.SerialNumber,
+                QrValue = newQr.QRValue,
+                IsActive = newQr.IsActive,
+                IssuedAt = newQr.IssuedAt,
+            },
+            $"Đã thu hồi tem cũ và cấp lại mã QR mới cho {entity.AssetCode}");
+    }
+
+    public async Task<ApiResponse<QrScanResultDto>> ScanQrCodeAsync(string code, CancellationToken ct = default)
+    {
+        var trimmed = code?.Trim() ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(trimmed))
+            return ApiResponse<QrScanResultDto>.Fail("Vui lòng quét hoặc nhập mã QR / mã tài sản.", "VALIDATION_ERROR");
+
+        var qr = await _db.QRCodes
+            .AsNoTracking()
+            .Include(q => q.Asset)
+            .FirstOrDefaultAsync(q => q.QRValue == trimmed, ct);
+
+        int? targetAssetId = qr is not null && !qr.Asset.IsDeleted ? qr.AssetId : null;
+
+        if (!targetAssetId.HasValue)
+        {
+            var upperCode = trimmed.ToUpperInvariant();
+            string? extractedCode = null;
+            if (trimmed.StartsWith("SECUAM|", StringComparison.OrdinalIgnoreCase))
+            {
+                var parts = trimmed.Split('|');
+                if (parts.Length >= 2 && !string.IsNullOrWhiteSpace(parts[1]))
+                    extractedCode = parts[1].Trim().ToUpperInvariant();
+            }
+
+            var matchedAsset = await _db.Assets
+                .AsNoTracking()
+                .Where(a => !a.IsDeleted && (a.AssetCode == upperCode || (extractedCode != null && a.AssetCode == extractedCode)))
+                .Select(a => new { a.AssetId })
+                .FirstOrDefaultAsync(ct);
+
+            if (matchedAsset is not null)
+            {
+                targetAssetId = matchedAsset.AssetId;
+                qr = await _db.QRCodes
+                    .AsNoTracking()
+                    .Where(q => q.AssetId == targetAssetId.Value && q.IsActive)
+                    .OrderByDescending(q => q.IssuedAt)
+                    .FirstOrDefaultAsync(ct);
+            }
+        }
+
+        if (!targetAssetId.HasValue)
+            return ApiResponse<QrScanResultDto>.Fail("Không tìm thấy thiết bị tương ứng với mã QR hoặc mã tài sản này.", "NOT_FOUND");
+
+        var detail = await LoadDetailDtoAsync(targetAssetId.Value, ct);
+        if (detail is null)
+            return ApiResponse<QrScanResultDto>.Fail("Không tìm thấy thông tin thiết bị.", "NOT_FOUND");
+
+        var http = _httpContextAccessor.HttpContext;
+        var role = http?.User.FindFirstValue(ClaimTypes.Role);
+        var isEmployee = string.Equals(role, "EMPLOYEE", StringComparison.OrdinalIgnoreCase);
+        var currentUserId = int.TryParse(http?.User.FindFirstValue(ClaimTypes.NameIdentifier), out var uid) ? uid : (int?)null;
+        var canOpenDetail = !isEmployee || (currentUserId.HasValue && detail.AssignedUserId == currentUserId.Value);
+
+        AssetDto assetInfo = detail;
+        if (!canOpenDetail)
+        {
+            assetInfo = new AssetDto
+            {
+                AssetId = detail.AssetId,
+                AssetCode = detail.AssetCode,
+                Name = detail.Name,
+                CategoryId = detail.CategoryId,
+                CategoryCode = detail.CategoryCode,
+                CategoryName = detail.CategoryName,
+                LocationId = detail.LocationId,
+                LocationName = detail.LocationName,
+                DepartmentId = detail.DepartmentId,
+                DepartmentName = detail.DepartmentName,
+                StatusCode = detail.StatusCode,
+                StatusName = detail.StatusName,
+                Brand = detail.Brand,
+                Model = detail.Model,
+                SerialNumber = detail.SerialNumber,
+                ImageUrl = detail.ImageUrl,
+                QrValue = detail.QrValue,
+            };
+        }
+
+        if (qr is not null && !qr.IsActive)
+        {
+            var reasonText = string.IsNullOrWhiteSpace(qr.RevokeReason) ? string.Empty : $" (Lý do: {qr.RevokeReason})";
+            return ApiResponse<QrScanResultDto>.Ok(
+                new QrScanResultDto
+                {
+                    Status = "REVOKED",
+                    Message = $"Mã QR này đã bị thu hồi{reasonText}. Vui lòng sử dụng tem QR mới nhất.",
+                    QrCodeId = qr.QRCodeId,
+                    QrValue = qr.QRValue,
+                    IsActive = false,
+                    IssuedAt = qr.IssuedAt,
+                    RevokeAt = qr.RevokeAt,
+                    RevokeReason = qr.RevokeReason,
+                    CanOpenDetail = canOpenDetail,
+                    Asset = assetInfo,
+                },
+                "Mã QR đã bị thu hồi");
+        }
+
+        if (string.Equals(detail.StatusCode, "DISPOSED", StringComparison.OrdinalIgnoreCase))
+        {
+            return ApiResponse<QrScanResultDto>.Ok(
+                new QrScanResultDto
+                {
+                    Status = "DISPOSED",
+                    Message = "Thiết bị này đã ngừng sử dụng / thanh lý.",
+                    QrCodeId = qr?.QRCodeId,
+                    QrValue = qr?.QRValue ?? detail.QrValue ?? trimmed,
+                    IsActive = qr?.IsActive ?? true,
+                    IssuedAt = qr?.IssuedAt,
+                    CanOpenDetail = canOpenDetail,
+                    Asset = assetInfo,
+                },
+                "Thiết bị đã thanh lý");
+        }
+
+        return ApiResponse<QrScanResultDto>.Ok(
+            new QrScanResultDto
+            {
+                Status = "VALID",
+                Message = canOpenDetail
+                    ? "Đã nhận diện thiết bị hợp lệ."
+                    : "Thiết bị hợp lệ nhưng hiện không được bàn giao cho tài khoản của bạn.",
+                QrCodeId = qr?.QRCodeId,
+                QrValue = qr?.QRValue ?? detail.QrValue ?? trimmed,
+                IsActive = qr?.IsActive ?? true,
+                IssuedAt = qr?.IssuedAt,
+                CanOpenDetail = canOpenDetail,
+                Asset = assetInfo,
+            },
+            "Quét mã QR thành công");
+    }
+
     private async Task<AssetDetailDto?> LoadDetailDtoAsync(int assetId, CancellationToken ct)
     {
         return await _db.Assets

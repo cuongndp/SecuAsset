@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Bell, CheckCheck, LogOut, Menu, RefreshCw, RotateCcw, Shield, User } from 'lucide-react';
+import { Bell, CheckCheck, LogOut, Menu, QrCode, RefreshCw, RotateCcw, Shield, User } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
 import { useData } from '../../hooks/useData';
 import { useToast } from '../../hooks/useToast';
@@ -12,6 +12,7 @@ import {
 import { ROLE_META } from '../../utils/formatters';
 import { getThemeConfig } from '../../utils/themeConfig';
 import { Badge } from '../common/Badge';
+import { QrScannerModal } from '../common/QrScannerModal';
 
 export function Header({ workspaceTitle, onOpenMobileMenu, profilePath, themeCode }) {
   const theme = getThemeConfig(themeCode);
@@ -22,6 +23,7 @@ export function Header({ workspaceTitle, onOpenMobileMenu, profilePath, themeCod
 
   const [notifOpen, setNotifOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
+  const [qrScanOpen, setQrScanOpen] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [apiNotifications, setApiNotifications] = useState([]);
   const [apiUnreadCount, setApiUnreadCount] = useState(0);
@@ -165,6 +167,16 @@ export function Header({ workspaceTitle, onOpenMobileMenu, profilePath, themeCod
       </div>
 
       <div className="flex items-center gap-2 sm:gap-2.5">
+        <button
+          type="button"
+          onClick={() => setQrScanOpen(true)}
+          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[3px] border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium transition-colors cursor-pointer"
+          title="Quét mã QR từ ảnh, camera hoặc nhập mã"
+        >
+          <QrCode className="w-3.5 h-3.5 text-blue-700" />
+          <span className="hidden sm:inline">Quét QR</span>
+        </button>
+
         {/* Notifications */}
         <div className="relative" ref={notifRef}>
           <button
@@ -302,6 +314,8 @@ export function Header({ workspaceTitle, onOpenMobileMenu, profilePath, themeCod
           )}
         </div>
       </div>
+
+      <QrScannerModal isOpen={qrScanOpen} onClose={() => setQrScanOpen(false)} />
     </header>
   );
 }
